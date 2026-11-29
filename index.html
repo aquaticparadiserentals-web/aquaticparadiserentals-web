@@ -1654,7 +1654,7 @@ let sitePhotos = {};
 let serviceStatus = {};
 async function loadServiceStatus() {
   try {
-    const res = await fetch(BACKEND+'?action=getServiceStatus',{signal:AbortSignal.timeout(8000)});
+    const res = await fetch(BACKEND+'?action=getServiceStatus',{signal:AbortSignal.timeout(20000)});
     const data = await res.json();
     if (data && data.ok) { serviceStatus = data.status || {}; bankGuideOn = data.bankGuide === true; }
   } catch (err) { /* fail open */ }
@@ -1716,7 +1716,7 @@ async function loadAvailability() {
   const reqId = ++stockReqId;
   try {
     const url = BACKEND + '?action=getAvailability&datetime=' + encodeURIComponent(datetime) + '&duration=' + encodeURIComponent(duration);
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
     const data = await res.json();
     if (reqId !== stockReqId) return stockInfo; // a newer request superseded this one
     if (data && data.ok) stockInfo = { items: data.items || {}, deals: data.deals || [] };

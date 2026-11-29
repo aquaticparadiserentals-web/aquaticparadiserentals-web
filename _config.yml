@@ -1,0 +1,11 @@
+# GitHub Pages: publish the website only. Backend code and internal notes stay in the
+# repository but are not served at public addresses.
+exclude:
+  - Code.gs
+  - appsscript.json
+  - OPERATIONS.md
+  - PROGRESS.md
+  - WHATSAPP-AUTOREPLY.md
+  - LAPTOP-TODO.md
+  - ACCESS-AND-RECOVERY.md
+  - tests
