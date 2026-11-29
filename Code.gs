@@ -5739,11 +5739,18 @@ function sendNotification(p) {
 // The booking row starts as "pending" — this tells the guest exactly that,
 // what confirms it (deposit / WhatsApp), and the bad-weather promise. Skipped
 // silently when no valid email was given (email is optional on the form).
-// Guest's "booking received" email: a picture of each item, the details in plain
-// words, and what happens next. Photos come from the website's own gear photos and
-// travel inside the email, so they show even where mail apps block outside images.
+// Guest emails in the owner-approved design (CLAUDE_CODE_EMAIL_REDESIGN.md): branded header,
+// a card with the real photo of each booked item, booking details beside the payment summary,
+// a WhatsApp button and the bad-weather promise. Table layout with inline styles so it holds
+// up in Gmail, Outlook and Apple Mail; the two-column parts stack on phones without needing
+// media queries. Photos are small copies of the website's own gear photos (img/email/),
+// loaded from the site, so the email itself stays small.
 var SITE_URL = 'https://aquaticparadiserental.vacations';
+var EMAIL_IMG = SITE_URL + '/img/email/';
 var EMAIL_PHOTO_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG'];
+var XCD_PER_USD = 2.7;
+var EMAIL_C = { teal: '#00878D', deep: '#004D55', yellow: '#FFD43B', aqua: '#F4F8F8', ink: '#182B30', green: '#16803D', amber: '#F59E0B', red: '#DC2626', muted: '#4F6469', line: '#D7E6E6' };
+var EMAIL_FONT = "Arial,'Helvetica Neue',Helvetica,sans-serif";
 
 function _emailEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -5752,115 +5759,196 @@ function _emailEsc(s) {
 }
 // Symbols the booking page adds to notes (beach, signature) show as junk in some mail apps.
 function _plainText(s) {
-  return String(s == null ? '' : s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+  return String(s == null ? '' : s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
-function _emailWhen(datetime) {
-  var d = new Date(String(datetime || ''));
-  if (isNaN(d.getTime())) return _plainText(datetime) || 'To be confirmed';
-  return Utilities.formatDate(d, Session.getScriptTimeZone(), "EEEE d MMMM yyyy, 'at' h:mm a");
+function _money(n) { return (Math.round(Number(n || 0) * 100) / 100).toFixed(2); }
+
+// Everything the email shows, worked out once from the booking. Nothing is guessed:
+// prices per item only appear when they add up exactly to the booking's total.
+function _emailModel(p, status) {
+  var n = function (v) { var s = v == null ? '' : String(v).trim(); return s === 'N/A' ? '' : s; };
+  var first = _plainText(n(p.fname)) || 'there';
+  first = first.charAt(0).toUpperCase() + first.slice(1);
+  var start = new Date(String(p.datetime || ''));
+  var okDate = !isNaN(start.getTime());
+  var tz = Session.getScriptTimeZone();
+  var end = okDate ? new Date(start.getTime() + _durationMinutes(p.duration) * 60000) : null;
+  var notes = _plainText(n(p.notes));
+  var beachMatch = notes.match(/Beach:\s*([^—]+?)\s*(—|$)/);
+  // Guest's own instructions only: the beach has its own row, signatures and system flags stay out.
+  var instructions = notes.split('—').map(function (s) { return s.trim(); }).filter(function (s) {
+    return s && !/^Beach:/i.test(s) && !/^Signed:/i.test(s) && !/OVERBOOK|NOT BOOKED|PRICE CHECK|Deal /i.test(s);
+  }).join(' · ');
+  var gearText = n(p.gear);
+  var pkg = null;
+  for (var i = 0; i < PACKAGE_GEAR.length; i++) if (gearText.indexOf(PACKAGE_GEAR[i][0]) === 0) pkg = PACKAGE_GEAR[i];
+  var qty = _parseGearQty(gearText);
+  var duration = _plainText(n(p.duration));
+  // in the order the guest booked them
+  var order = function (k) { var i = gearText.indexOf(GEAR_LABELS[k]); return i < 0 ? 999 + EMAIL_PHOTO_KEYS.indexOf(k) : i; };
+  var items = EMAIL_PHOTO_KEYS.filter(function (k) { return qty[k]; }).sort(function (x, y) { return order(x) - order(y); }).map(function (k) {
+    var unit = !pkg && PRICES[k] ? PRICES[k][duration] : null;
+    return { key: k, name: GEAR_LABELS[k], qty: qty[k], unit: unit, sub: unit ? unit * qty[k] : null };
+  });
+  var total = Number(p.total) || 0;
+  var priced = !pkg && items.length && items.every(function (it) { return it.unit; }) &&
+    Math.abs(items.reduce(function (s, it) { return s + it.sub; }, 0) - total) < 0.01;
+  if (!priced) items.forEach(function (it) { it.unit = null; it.sub = null; });
+  var kids = Number(p.kidsCount) > 0 ? Number(p.kidsCount) : 0;
+  var guests = Number(p.groupSize) > 0 ? Number(p.groupSize) : 1;
+  return {
+    status: status || 'pending',
+    ref: _plainText(n(p.ref)), first: first,
+    fullName: _plainText((n(p.fname) + ' ' + n(p.lname)).trim()),
+    date: okDate ? Utilities.formatDate(start, tz, 'EEEE, MMMM d, yyyy') : 'To be confirmed',
+    time: okDate ? Utilities.formatDate(start, tz, 'h:mm a') + ' to ' + Utilities.formatDate(end, tz, 'h:mm a') : '',
+    shortDate: okDate ? Utilities.formatDate(start, tz, 'EEE d MMM, h:mm a') : '',
+    duration: duration,
+    guests: guests + (guests === 1 ? ' guest' : ' guests') + (kids ? ' (' + kids + (kids === 1 ? ' child' : ' children') + ', kid-size life jackets included)' : ''),
+    beach: beachMatch ? beachMatch[1].trim() : '',
+    instructions: instructions,
+    pkgName: pkg ? _plainText(pkg[0]) : '',
+    gearText: _plainText(gearText),
+    items: items, priced: priced,
+    total: total, usd: total / XCD_PER_USD
+  };
 }
-function _emailPhoto(key, inline) {
-  try {
-    var blob = UrlFetchApp.fetch(SITE_URL + '/img/gear/' + key + '.jpg', { muteHttpExceptions: true });
-    if (blob.getResponseCode() !== 200) return SITE_URL + '/img/gear/' + key + '.jpg';
-    inline['g' + key] = blob.getBlob().setName(key + '.jpg');
-    return 'cid:g' + key;
-  } catch (err) {
-    return SITE_URL + '/img/gear/' + key + '.jpg'; // still shows once the guest allows images
-  }
+
+var EMAIL_STATUS = {
+  pending: { heading: 'Booking Request Received', badge: 'PENDING CONFIRMATION', badgeBg: EMAIL_C.yellow, badgeInk: EMAIL_C.ink, label: 'Pending confirmation',
+    intro: "We've received your rental request. It is not confirmed yet: we will check availability and message you on WhatsApp.",
+    button: 'CONTACT US TO CONFIRM YOUR BOOKING',
+    next: ['We check the gear is free for your time.', 'We confirm the rental and delivery details with you on WhatsApp.', 'We bring the gear to the place we agreed.'] },
+  confirmed: { heading: 'Booking Confirmed', badge: 'CONFIRMED', badgeBg: EMAIL_C.green, badgeInk: '#ffffff', label: 'Confirmed',
+    intro: 'Your rental is confirmed. See you on the beach.', button: 'CONTACT OUR TEAM',
+    next: ['Be at the agreed place a few minutes before your start time.', 'We bring the gear and life jackets, and show you how to use it.', 'Message us on WhatsApp if your plans change.'] },
+  cancelled: { heading: 'Booking Cancelled', badge: 'CANCELLED', badgeBg: EMAIL_C.red, badgeInk: '#ffffff', label: 'Cancelled',
+    intro: 'This booking has been cancelled. Message us if you would like another date.', button: 'CONTACT OUR TEAM',
+    next: ['If you paid anything, we will arrange your refund on WhatsApp.'] }
+};
+
+function buildGuestEmailHtml(m) {
+  var C = EMAIL_C, F = EMAIL_FONT, st = EMAIL_STATUS[m.status] || EMAIL_STATUS.pending;
+  var esc = _emailEsc;
+  var waText = 'Hi Aquatic Paradise, this is about my booking ' + m.ref + (m.shortDate ? ' on ' + m.shortDate : '') + (m.beach ? ' at ' + m.beach : '') + '.';
+  var wa = 'https://wa.me/17844963447?text=' + encodeURIComponent(waText);
+  // Two boxes side by side on wide screens, one under the other on phones (no media queries needed).
+  var cols = function (cells, width) {
+    return '<!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><![endif]-->' +
+      cells.map(function (c) {
+        return '<!--[if mso]><td width="' + width + '" valign="top"><![endif]--><div style="display:inline-block;width:100%;max-width:' + width + 'px;vertical-align:top;text-align:left">' + c + '</div><!--[if mso]></td><![endif]-->';
+      }).join('') + '<!--[if mso]></tr></table><![endif]-->';
+  };
+  var title = function (text) {
+    return '<div style="background:' + C.teal + ';color:#ffffff;font:bold 18px ' + F + ';padding:11px 16px;border-radius:12px 12px 0 0">' + text + '</div>';
+  };
+  var cards = m.items.map(function (it) {
+    var price = it.unit ? '<div style="font:13px ' + F + ';color:' + C.muted + ';margin-top:6px">XCD ' + _money(it.unit) + ' each · ' + esc(m.duration) + '<br><b style="color:' + C.ink + '">Subtotal XCD ' + _money(it.sub) + '</b></div>'
+      : (m.duration ? '<div style="font:13px ' + F + ';color:' + C.muted + ';margin-top:6px">' + esc(m.duration) + (m.pkgName ? ' · in your package' : '') + '</div>' : '');
+    return '<div style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid ' + C.line + ';border-radius:12px"><tr>' +
+      '<td width="112" style="padding:8px;width:112px" valign="middle"><img src="' + EMAIL_IMG + it.key + '.jpg" width="104" height="78" alt="' + esc(it.name) + '" style="display:block;width:104px;height:78px;border-radius:8px;border:0"></td>' +
+      '<td style="padding:8px 10px 8px 4px" valign="middle"><div style="font:bold 17px/1.25 ' + F + ';color:' + C.ink + '">' + esc(it.name) + '</div>' +
+      '<div style="margin-top:8px"><span style="display:inline-block;background:' + C.teal + ';color:#ffffff;font:bold 13px ' + F + ';padding:4px 12px;border-radius:999px">Qty: ' + it.qty + '</span></div>' + price + '</td>' +
+      '</tr></table></div>';
+  });
+  if (!cards.length) cards = ['<div style="padding:12px;font:15px ' + F + ';color:' + C.ink + '">' + esc(m.gearText || 'Your gear') + '</div>'];
+  var row = function (label, value, shade) {
+    return value ? '<tr><td style="padding:7px 10px;font:bold 14px ' + F + ';color:' + C.ink + ';background:' + (shade ? '#E3F1F1' : '#ffffff') + ';width:42%;border-radius:6px 0 0 6px" valign="top">' + label + '</td>' +
+      '<td style="padding:7px 10px;font:14px/1.4 ' + F + ';color:' + C.ink + ';background:' + (shade ? '#E3F1F1' : '#ffffff') + ';border-radius:0 6px 6px 0" valign="top">' + value + '</td></tr>' : '';
+  };
+  var shade = false, rows = [
+    ['Booking ref', '<span style="display:inline-block;background:' + C.teal + ';color:#ffffff;font:bold 14px ' + F + ';padding:3px 10px;border-radius:999px">' + esc(m.ref) + '</span>'],
+    ['Name', esc(m.fullName)], ['Date', esc(m.date)], ['Time', esc(m.time)], ['Duration', esc(m.duration)],
+    ['Group size', esc(m.guests)], ['Delivery / beach', esc(m.beach)], ['Your instructions', esc(m.instructions)],
+    ['Status', '<b style="color:' + (m.status === 'cancelled' ? C.red : m.status === 'confirmed' ? C.green : '#B45309') + '">' + st.label + '</b>']
+  ].map(function (r) { if (!r[1]) return ''; shade = !shade; return row(r[0], r[1], shade); }).join('');
+  var details = '<div style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid ' + C.teal + ';border-radius:12px"><tr><td style="padding:14px">' +
+    '<div style="font:bold 18px ' + F + ';color:' + C.deep + ';margin-bottom:8px">Booking Details</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + rows + '</table></td></tr></table></div>';
+  var lines = m.priced ? m.items.map(function (it) {
+    return '<tr><td style="padding:3px 0;font:14px ' + F + ';color:' + C.ink + '">' + esc(it.name) + ' × ' + it.qty + '</td><td align="right" style="padding:3px 0;font:14px ' + F + ';color:' + C.ink + '">XCD ' + _money(it.sub) + '</td></tr>';
+  }).join('') : (m.pkgName ? '<tr><td style="padding:3px 0;font:14px ' + F + ';color:' + C.ink + '">' + esc(m.pkgName) + '</td><td></td></tr>' : '');
+  var payment = '<div style="padding:6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF8F0;border:1px solid #9BD3A8;border-radius:12px"><tr><td style="padding:14px">' +
+    '<div style="font:bold 18px ' + F + ';color:' + C.green + ';margin-bottom:8px">Payment Summary</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + lines +
+    '<tr><td style="padding:10px 0 0;font:bold 16px ' + F + ';color:' + C.ink + ';border-top:1px solid #9BD3A8">Total</td><td align="right" style="padding:10px 0 0;font:bold 22px ' + F + ';color:' + C.ink + ';border-top:1px solid #9BD3A8;white-space:nowrap">XCD ' + _money(m.total) + '</td></tr>' +
+    '<tr><td></td><td align="right" style="font:13px ' + F + ';color:' + C.muted + '">About USD ' + _money(m.usd) + '</td></tr></table>' +
+    '<div style="font:13px/1.45 ' + F + ';color:' + C.muted + ';margin-top:10px">' + (m.status === 'cancelled' ? 'Nothing more to pay.' : 'Nothing has been charged. Pay cash on the beach, or by bank transfer: we send the details on WhatsApp.') + '</div>' +
+    '</td></tr></table>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr><td align="center" bgcolor="' + C.green + '" style="border-radius:12px">' +
+    '<a href="' + wa + '" style="display:block;padding:15px 12px;font:bold 16px/1.3 ' + F + ';color:#ffffff;text-decoration:none;border-radius:12px">' + st.button + '</a></td></tr>' +
+    '<tr><td align="center" style="padding:6px 0 0;font:bold 15px ' + F + ';color:' + C.ink + '">WhatsApp +1 784 496 3447</td></tr></table></div>';
+  var steps = st.next.map(function (s, i) {
+    return '<tr><td width="28" valign="top" style="padding:4px 0"><span style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:11px;background:' + C.teal + ';color:#ffffff;text-align:center;font:bold 12px ' + F + '">' + (i + 1) + '</span></td><td style="padding:5px 0;font:14px/1.45 ' + F + ';color:' + C.ink + '">' + s + '</td></tr>';
+  }).join('');
+  var link = function (label, text, href) {
+    return '<div style="padding:8px 10px;font:13px/1.4 ' + F + ';color:' + C.ink + '"><b>' + label + '</b><br><a href="' + href + '" style="color:' + C.teal + '">' + text + '</a></div>';
+  };
+
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>' + esc(st.heading) + '</title></head>' +
+    '<body style="margin:0;padding:0;background:#E8F1F1">' +
+    '<div style="display:none;max-height:0;overflow:hidden">' + esc(st.heading + ': ' + m.ref + (m.date ? ', ' + m.date : '')) + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#E8F1F1"><tr><td align="center" style="padding:16px 8px">' +
+    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">' +
+    // 1. header
+    '<tr><td style="font-size:0;line-height:0"><img src="' + EMAIL_IMG + 'header.jpg" width="600" height="170" alt="Paddle boards on Princess Margaret Beach, Bequia" style="display:block;width:100%;max-width:600px;height:auto;border:0"></td></tr>' +
+    '<tr><td style="background:' + C.deep + ';padding:14px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+      '<td width="86" valign="middle"><img src="' + EMAIL_IMG + 'logo.jpg" width="78" height="78" alt="Aquatic Paradise Rentals logo" style="display:block;width:78px;height:78px;border-radius:39px;border:3px solid #ffffff"></td>' +
+      '<td valign="middle" style="padding-left:10px"><div style="font:bold 22px/1.2 ' + F + ';color:#ffffff">Aquatic Paradise <span style="color:' + C.yellow + '">Rentals</span></div>' +
+      '<div style="font:14px ' + F + ';color:#D5ECEC;margin-top:2px">Bequia, St. Vincent &amp; the Grenadines</div>' +
+      '<div style="margin-top:8px"><span style="display:inline-block;background:' + C.yellow + ';color:' + C.ink + ';font:bold 13px ' + F + ';padding:4px 10px;border-radius:6px">Beach Gear Rentals · Delivery to You</span></div></td>' +
+    '</tr></table></td></tr>' +
+    // 2. heading
+    '<tr><td align="center" style="padding:24px 20px 6px"><div style="font:bold 28px/1.2 ' + F + ';color:' + C.deep + '">' + st.heading + '</div>' +
+      '<div style="font:bold 17px ' + F + ';color:' + C.ink + ';margin-top:10px">Hi ' + esc(m.first) + ',</div>' +
+      '<div style="font:15px/1.5 ' + F + ';color:' + C.ink + ';margin-top:4px">Thanks for booking with Aquatic Paradise Rentals in Bequia! ' + st.intro + '</div>' +
+      '<div style="margin-top:12px"><span style="display:inline-block;background:' + st.badgeBg + ';color:' + st.badgeInk + ';font:bold 14px ' + F + ';padding:7px 16px;border-radius:999px;letter-spacing:.03em">' + st.badge + '</span></div></td></tr>' +
+    // 3. equipment
+    '<tr><td style="padding:18px 14px 4px">' + title(m.pkgName ? 'Your Package: ' + esc(m.pkgName) : 'Your Reserved Equipment') +
+      '<div style="border:1px solid ' + C.teal + ';border-top:0;border-radius:0 0 12px 12px;padding:6px;background:' + C.aqua + ';text-align:center;font-size:0">' + cols(cards, 268) + '</div></td></tr>' +
+    // 4 + 5 + 6. details beside payment
+    '<tr><td style="padding:8px 8px 0;text-align:center;font-size:0">' + cols([details, payment], 290) + '</td></tr>' +
+    // 7. next steps
+    '<tr><td style="padding:14px 20px 4px"><div style="font:bold 16px ' + F + ';color:' + C.deep + ';margin-bottom:4px">What happens next</div><table role="presentation" cellpadding="0" cellspacing="0">' + steps + '</table></td></tr>' +
+    // 8. weather promise
+    '<tr><td style="padding:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.deep + ';border-radius:12px"><tr><td style="padding:16px 18px">' +
+      '<div style="font:bold italic 19px ' + F + ';color:' + C.yellow + '">Our Bad-Weather Promise</div>' +
+      '<div style="font:14px/1.5 ' + F + ';color:#ffffff;margin-top:6px">We check wind and sea conditions every day. If conditions are unsafe at your rental time, you choose: a free rebooking to another available day, or a full refund of anything paid.</div>' +
+      '<div style="font:13px/1.5 ' + F + ';color:#D5ECEC;margin-top:8px">Life jackets are included, and every guest on the water wears one.</div></td></tr></table></td></tr>' +
+    // 9. help links
+    '<tr><td style="padding:0 14px 14px;text-align:center;font-size:0"><div style="background:' + C.aqua + ';border-radius:12px;padding:4px">' +
+      cols([link('Need to change or cancel?', 'Message us on WhatsApp', wa), link('Safety rules', 'aquaticparadiserental.vacations/rules.html', SITE_URL + '/rules.html'), link('Our website', 'aquaticparadiserental.vacations', SITE_URL)], 186) + '</div></td></tr>' +
+    // 10. footer
+    '<tr><td style="background:' + C.deep + ';padding:16px 18px;font:13px/1.6 ' + F + ';color:#ffffff;text-align:center">Open daily 8:00 AM to 6:00 PM · Bequia, St. Vincent &amp; the Grenadines<br>' +
+      '<a href="https://wa.me/17844963447" style="color:#ffffff">WhatsApp +1 784 496 3447</a> · <a href="https://instagram.com/AquaticParadiseIsuprentals" style="color:#ffffff">Instagram</a> · <a href="https://www.facebook.com/aquatic.isup.rentals.bequia" style="color:#ffffff">Facebook</a><br>' +
+      '<span style="color:#B9DCDC;font-size:12px">You got this email because you made a booking request on our website.</span></td></tr>' +
+    '</table></td></tr></table></body></html>';
+}
+
+function buildGuestEmailText(m) {
+  var st = EMAIL_STATUS[m.status] || EMAIL_STATUS.pending;
+  var out = [st.heading.toUpperCase() + ': ' + m.ref, '', 'Hi ' + m.first + ',', 'Thanks for booking with Aquatic Paradise Rentals in Bequia! ' + st.intro, ''];
+  out.push(m.pkgName ? 'YOUR PACKAGE: ' + m.pkgName : 'YOUR RESERVED EQUIPMENT');
+  (m.items.length ? m.items : [{ name: m.gearText, qty: '' }]).forEach(function (it) {
+    out.push('- ' + it.name + (it.qty ? ' x' + it.qty : '') + (it.sub ? ' (XCD ' + _money(it.sub) + ')' : ''));
+  });
+  out.push('', 'BOOKING DETAILS', 'Reference: ' + m.ref);
+  [['Name', m.fullName], ['Date', m.date], ['Time', m.time], ['Duration', m.duration], ['Group size', m.guests], ['Delivery / beach', m.beach], ['Your instructions', m.instructions], ['Status', st.label]]
+    .forEach(function (r) { if (r[1]) out.push(r[0] + ': ' + r[1]); });
+  out.push('', 'TOTAL: XCD ' + _money(m.total) + ' (about USD ' + _money(m.usd) + ')', m.status === 'cancelled' ? 'Nothing more to pay.' : 'Nothing has been charged. Pay cash on the beach, or by bank transfer: we send the details on WhatsApp.', '');
+  out.push(st.button + ': https://wa.me/17844963447 (WhatsApp +1 784 496 3447)', '', 'WHAT HAPPENS NEXT');
+  st.next.forEach(function (s, i) { out.push((i + 1) + '. ' + s); });
+  out.push('', 'OUR BAD-WEATHER PROMISE', 'If conditions are unsafe at your rental time, you choose: a free rebooking to another available day, or a full refund of anything paid.', '',
+    'Safety rules: ' + SITE_URL + '/rules.html', 'Website: ' + SITE_URL, 'Open daily 8:00 AM to 6:00 PM, Bequia, St. Vincent and the Grenadines');
+  return out.join('\n');
 }
 
 function sendGuestConfirmation(p) {
   var email = p && p.email ? String(p.email).trim() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
-  var n = function (v, fallback) {
-    if (v === undefined || v === null) return fallback || 'N/A';
-    var s = String(v).trim();
-    return s.length ? s : (fallback || 'N/A');
-  };
-  var ref = n(p.ref), first = _plainText(n(p.fname, 'there'));
-  first = first.charAt(0).toUpperCase() + first.slice(1);
-  var when = _emailWhen(p.datetime);
-  var notes = _plainText(p.notes && p.notes !== 'N/A' ? p.notes : '');
-  var beachMatch = notes.match(/Beach:\s*([^—]+?)\s*(—|$)/);
-  var beach = beachMatch ? beachMatch[1].trim() : '';
-  var otherNotes = notes.replace(/Beach:\s*[^—]+?\s*(—|$)/, '').replace(/^—\s*/, '').trim();
-  var kids = p.kidsCount && Number(p.kidsCount) > 0 ? Number(p.kidsCount) : 0;
-  var group = n(p.groupSize, '1') + (kids ? ' (' + kids + ' kid' + (kids > 1 ? 's' : '') + ', kid-size life jackets included)' : '');
-  var total = 'XCD ' + n(p.total, '0');
-
-  // What was booked: a package by name, or each item with how many
-  var gearText = n(p.gear, '');
-  var pkg = null;
-  for (var i = 0; i < PACKAGE_GEAR.length; i++) if (gearText.indexOf(PACKAGE_GEAR[i][0]) === 0) pkg = PACKAGE_GEAR[i];
-  var qty = _parseGearQty(gearText);
-  var keys = EMAIL_PHOTO_KEYS.filter(function (k) { return qty[k]; });
-  var inline = {};
-  var itemRows = keys.map(function (k) {
-    var src = _emailPhoto(k, inline);
-    return '<tr><td style="padding:10px 0;border-top:1px solid #e1e9e6;width:96px"><img src="' + src + '" width="84" height="84" alt="' + _emailEsc(GEAR_LABELS[k]) + '" style="display:block;width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #e1e9e6"></td>' +
-      '<td style="padding:10px 0 10px 14px;border-top:1px solid #e1e9e6;font:600 16px Arial,sans-serif;color:#112f38">' + _emailEsc(GEAR_LABELS[k]) + '<br><span style="font-weight:400;color:#566b70;font-size:14px">' + (pkg ? 'In your package' : 'Quantity: ' + qty[k]) + '</span></td></tr>';
-  }).join('');
-  if (!itemRows) itemRows = '<tr><td colspan="2" style="padding:10px 0;font:16px Arial,sans-serif;color:#112f38">' + _emailEsc(_plainText(gearText)) + '</td></tr>';
-
-  var row = function (label, value) {
-    return value ? '<tr><td style="padding:6px 0;font:14px Arial,sans-serif;color:#566b70;width:120px;vertical-align:top">' + label + '</td><td style="padding:6px 0;font:600 15px Arial,sans-serif;color:#112f38">' + _emailEsc(value) + '</td></tr>' : '';
-  };
-  var wa = 'https://wa.me/17844963447?text=' + encodeURIComponent('Hi, this is about my booking ' + ref + '.');
-  var html =
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
-    '<body style="margin:0;padding:0;background:#f1f4ef">' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f4ef"><tr><td align="center" style="padding:20px 12px">' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">' +
-    '<tr><td style="background:#082d35;padding:22px 24px;font:700 18px Arial,sans-serif;color:#ffffff">Aquatic Paradise Rentals<br><span style="font:400 13px Arial,sans-serif;color:#b9e5df">Bequia, St. Vincent &amp; the Grenadines</span></td></tr>' +
-    '<tr><td style="padding:26px 24px 8px">' +
-      '<div style="font:400 26px Georgia,serif;color:#082d35;margin:0 0 6px">Booking received</div>' +
-      '<div style="font:15px/1.5 Arial,sans-serif;color:#112f38">Hi ' + _emailEsc(first) + ', thanks for booking with us. Here is what you asked for.</div>' +
-      '<div style="margin:16px 0 4px;padding:12px 14px;background:#fbefd5;border-radius:10px;font:14px/1.45 Arial,sans-serif;color:#5c3d00"><b>Waiting for us to confirm.</b> We will message you on WhatsApp shortly. Your booking is not final until we confirm it.</div>' +
-    '</td></tr>' +
-    '<tr><td style="padding:8px 24px"><div style="font:700 12px Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#087e80;margin:10px 0 2px">' + (pkg ? _emailEsc(_plainText(pkg[0])) : 'Your gear') + '</div>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + itemRows + '</table></td></tr>' +
-    '<tr><td style="padding:8px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e1e9e6;padding-top:8px">' +
-      row('Reference', ref) + row('When', when) + row('How long', _plainText(n(p.duration, ''))) + row('Beach', beach) + row('Group', group) + row('Total', total + ' (about USD ' + Math.round((Number(p.total) || 0) / 2.7) + ')') + row('Your notes', otherNotes) +
-    '</table></td></tr>' +
-    '<tr><td style="padding:18px 24px 6px"><a href="' + wa + '" style="display:block;background:#087e80;color:#ffffff;text-align:center;text-decoration:none;font:700 16px Arial,sans-serif;padding:14px;border-radius:9px">Message us on WhatsApp</a>' +
-      '<div style="font:13px/1.5 Arial,sans-serif;color:#566b70;margin-top:8px">To secure your slot now, ask us for bank transfer deposit details. We never ask for your banking password.</div></td></tr>' +
-    '<tr><td style="padding:14px 24px"><div style="font:700 15px Arial,sans-serif;color:#112f38;margin:6px 0 4px">Our bad-weather promise</div>' +
-      '<div style="font:14px/1.5 Arial,sans-serif;color:#112f38">We check wind and sea conditions every day. If it is unsafe at your rental time, you choose: a free move to another day, or a full refund of anything paid.</div>' +
-      '<div style="font:14px/1.5 Arial,sans-serif;color:#112f38;margin-top:10px">Life jackets are included, and every guest on the water wears one. Please read our <a href="' + SITE_URL + '/rules.html" style="color:#087e80">safety rules</a> before you come.</div></td></tr>' +
-    '<tr><td style="padding:18px 24px 24px;border-top:1px solid #e1e9e6;font:13px/1.5 Arial,sans-serif;color:#566b70">Need to change or cancel? Message us on WhatsApp: +1 784 496 3447<br>' +
-      '<a href="' + SITE_URL + '" style="color:#087e80">aquaticparadiserental.vacations</a></td></tr>' +
-    '</table></td></tr></table></body></html>';
-
-  var subject = 'Booking received: ' + ref + ' · Aquatic Paradise Rentals';
-  var body = [
-    'Hi ' + first + ',',
-    '',
-    'Thanks for booking with Aquatic Paradise Rentals in Bequia. Here is what you asked for:',
-    '',
-    'Reference: ' + ref,
-    'Gear: ' + _plainText(gearText),
-    'When: ' + when,
-    'How long: ' + _plainText(n(p.duration, '')),
-    beach ? 'Beach: ' + beach : '',
-    'Group: ' + group,
-    'Total: ' + total + ' (USD is about XCD divided by 2.7)',
-    otherNotes ? 'Your notes: ' + otherNotes : '',
-    '',
-    'WAITING FOR US TO CONFIRM',
-    'We will message you on WhatsApp shortly. Your booking is not final until we confirm it.',
-    'To secure your slot now, ask us for bank transfer deposit details: https://wa.me/17844963447',
-    '',
-    'OUR BAD-WEATHER PROMISE',
-    'If conditions are unsafe at your rental time, you choose: a free move to another day, or a full refund of anything paid.',
-    '',
-    'Safety rules: ' + SITE_URL + '/rules.html',
-    'Change or cancel: WhatsApp +1 784 496 3447',
-    '',
-    'Aquatic Paradise Rentals, Bequia',
-    SITE_URL
-  ].filter(function (line, idx, all) { return line !== '' || all[idx - 1] !== ''; }).join('\n');
-  GmailApp.sendEmail(email, subject, body, { name: 'Aquatic Paradise Rentals', htmlBody: html, inlineImages: inline });
+  var m = _emailModel(p, 'pending');
+  var subject = 'Booking Request Received | ' + m.ref + ' | Aquatic Paradise Rentals';
+  GmailApp.sendEmail(email, subject, buildGuestEmailText(m), { name: 'Aquatic Paradise Rentals', htmlBody: buildGuestEmailHtml(m) });
   _logMessage(p.ref, 'email', email, subject);
 }
 
