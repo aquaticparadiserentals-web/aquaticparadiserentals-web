@@ -19,7 +19,10 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SportingGoodsStore",
+  "@type": [
+    "SportingGoodsStore",
+    "TouristAttraction"
+  ],
   "name": "Aquatic Paradise Rentals",
   "image": "https://aquaticparadiserental.vacations/logo.jpg",
   "url": "https://aquaticparadiserental.vacations/",
@@ -34,16 +37,121 @@
   },
   "geo": {
     "@type": "GeoCoordinates",
-    "latitude": 13.0060,
+    "latitude": 13.006,
     "longitude": -61.2495
   },
   "areaServed": "Bequia, St. Vincent and the Grenadines",
-  "description": "Paddle board and snorkelling gear rentals on Princess Margaret Beach, Bequia, St. Vincent & the Grenadines.",
+  "description": "Paddle board, snorkel, floating tube and beach gear rentals delivered to Princess Margaret Beach, Lower Bay and Friendship Bay in Bequia, St. Vincent & the Grenadines. Book online, pay on the beach.",
   "sameAs": [
     "https://instagram.com/AquaticParadiseIsuprentals",
     "https://www.facebook.com/aquatic.isup.rentals.bequia",
     "https://maps.app.goo.gl/6D6GsDmnhGfuNrLP8"
-  ]
+  ],
+  "openingHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ],
+      "opens": "08:00",
+      "closes": "18:00"
+    }
+  ],
+  "currenciesAccepted": "XCD, USD",
+  "paymentAccepted": "Cash, Bank transfer",
+  "availableLanguage": [
+    "English",
+    "French",
+    "Swedish",
+    "Spanish",
+    "German",
+    "Italian",
+    "Portuguese",
+    "Dutch"
+  ],
+  "isAccessibleForFree": false,
+  "publicAccess": true,
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Rentals",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "name": "Paddle Board — 1 hour",
+        "price": "40",
+        "priceCurrency": "XCD",
+        "description": "Inflatable stand-up paddle board with paddle and life jacket. From XCD 25 for 30 minutes.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "Snorkel Set — 1 hour",
+        "price": "15",
+        "priceCurrency": "XCD",
+        "description": "Mask, snorkel and fins. From XCD 10 for 30 minutes.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "Floating Tube — 1 hour",
+        "price": "15",
+        "priceCurrency": "XCD",
+        "description": "Floating tube for relaxing on the water.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "Day Rental Combo",
+        "price": "150",
+        "priceCurrency": "XCD",
+        "description": "Full day: 1 paddle board + full snorkel set + life jacket.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "Paddle Board + Snorkel Duo",
+        "price": "195",
+        "priceCurrency": "XCD",
+        "description": "Full day: 1 paddle board + 2 snorkel sets + life jackets.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "Family Package",
+        "price": "285",
+        "priceCurrency": "XCD",
+        "description": "Full day: 2 paddle boards + 1 floater + snorkel gear.",
+        "url": "https://aquaticparadiserental.vacations/",
+        "availability": "https://schema.org/InStock"
+      }
+    ]
+  },
+  "potentialAction": {
+    "@type": "ReserveAction",
+    "target": {
+      "@type": "EntryPoint",
+      "urlTemplate": "https://aquaticparadiserental.vacations/",
+      "actionPlatform": [
+        "https://schema.org/DesktopWebPlatform",
+        "https://schema.org/MobileWebPlatform"
+      ]
+    },
+    "result": {
+      "@type": "Reservation",
+      "name": "Equipment rental booking"
+    }
+  }
 }
 </script>
 <link rel="manifest" href="manifest.json"/>

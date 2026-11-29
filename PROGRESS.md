@@ -10,6 +10,13 @@ Build started 2026-06-20. 55+ commits.
 
 ---
 
+## Google search data + $0 plan — DONE 2026-11-29
+
+Frontend-only (no Apps Script redeploy).
+- **Richer Google data (JSON-LD) on index.html** — now listed as both a rental shop and a tourist attraction, with opening hours (8 AM–6 PM daily), the 8 site languages, payment types, a price list (paddle board, snorkel set, floating tube, the 3 packages, in XCD), and a "Reserve" action pointing to the booking page. Helps Google show hours, prices and a booking link for free.
+- **`tests/seo.test.js`** — fails if a price in the Google data stops matching the booking page. Run it whenever prices change: `node tests/seo.test.js`.
+- **Decision: $0/month.** The main site (GitHub Pages + Sheets) is the one system. The Render platform (~US$7.25/mo) is not needed — owner to cancel it at dashboard.render.com → Billing.
+
 ## Deposits + hotel partner referrals — DONE 2026-10-14
 
 Frontend-only (no Apps Script redeploy). Settings live in **`apr-config.js`** — edit, upload, done.
