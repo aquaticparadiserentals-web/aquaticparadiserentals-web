@@ -5948,8 +5948,27 @@ function sendGuestConfirmation(p) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
   var m = _emailModel(p, 'pending');
   var subject = 'Booking Request Received | ' + m.ref + ' | Aquatic Paradise Rentals';
-  GmailApp.sendEmail(email, subject, buildGuestEmailText(m), { name: 'Aquatic Paradise Rentals', htmlBody: buildGuestEmailHtml(m) });
+  var mail = _inlineEmailPhotos(buildGuestEmailHtml(m));
+  GmailApp.sendEmail(email, subject, buildGuestEmailText(m), { name: 'Aquatic Paradise Rentals', htmlBody: mail.html, inlineImages: mail.images });
   _logMessage(p.ref, 'email', email, subject);
+}
+
+// Outlook and many phone mail apps hide pictures that load from a website until the guest
+// taps "show images". Carrying the small photos inside the email makes them show straight
+// away. A photo that can't be fetched keeps its website address, so nothing breaks.
+function _inlineEmailPhotos(html) {
+  var images = {}, re = new RegExp(EMAIL_IMG.replace(/[.\/]/g, '\\$&') + '([A-Za-z0-9]+)\\.jpg', 'g'), seen = {};
+  var found;
+  while ((found = re.exec(html))) seen[found[1]] = true;
+  Object.keys(seen).forEach(function (name) {
+    try {
+      var res = UrlFetchApp.fetch(EMAIL_IMG + name + '.jpg', { muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) return;
+      images['apr' + name] = res.getBlob().setName(name + '.jpg');
+      html = html.split(EMAIL_IMG + name + '.jpg').join('cid:apr' + name);
+    } catch (err) { /* keeps the website address */ }
+  });
+  return { html: html, images: images };
 }
 
 // ── HEALTH CHECK ("AI technician") ──
