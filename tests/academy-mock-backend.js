@@ -7,6 +7,13 @@ const env = makeEnv();
 env.ctx.seedDefaultPins();
 env.ctx.addStaff({ name: 'Kevin Demo', role: 'Trainee — gear & guests', phone: '000', commissionPct: 10 });
 env.ctx.addStaff({ name: 'Shamar Demo', role: 'Ground operations lead', phone: '000', commissionPct: 15 });
+// SEED_BOOKING=1 adds one of today's bookings for the field-app test.
+if (process.env.SEED_BOOKING) {
+  const sh = env.ctx._sheet();
+  const today = new Date().toISOString().slice(0, 10);
+  const v = { ref: 'APR-T1', fname: 'Ann', lname: 'Guest', phone: '17845550101', datetime: today + 'T10:00', groupSize: '2', gear: 'SUP, Kayak', duration: '2 Hours', status: 'confirmed', total: '120' };
+  sh.appendRow(env.ctx.FIELDS.map(f => v[f] || ''));
+}
 const port = Number(process.argv[2]) || 8790;
 http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };

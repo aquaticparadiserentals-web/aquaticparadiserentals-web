@@ -52,6 +52,10 @@ var MAX_ID_PHOTO_BASE64_LEN = 8000000; // ~6MB decoded — generous cap against 
 // the ID photo one.
 var SIGNATURE_FOLDER_NAME = 'Aquatic Paradise Signatures';
 var MAX_SIGNATURE_BASE64_LEN = 1500000; // ~1.1MB decoded
+// Delivery proof photos from the field app — private, like guest ID photos
+// (they show guests). Viewed only through the admin-token getDeliveryPhoto.
+var DELIVERY_PHOTO_FOLDER_NAME = 'APR Delivery Photos';
+var MAX_DELIVERY_PHOTO_BASE64_LEN = 4000000; // ~3MB decoded; the app sends ~1280px JPEGs
 
 var FIELDS = ['ref','fname','lname','phone','email','datetime','groupSize',
   'gear','duration','total','referral','notes','waiverAccepted','waiverTimestamp',
@@ -73,7 +77,10 @@ var FIELDS = ['ref','fname','lname','phone','email','datetime','groupSize',
   'fieldSignatureUrl',
   // Added 2026-10-28: the guest's typed-name signature (when they chose
   // "type your name" instead of drawing). Used to live only inside notes.
-  'typedSignature'];
+  'typedSignature',
+  // Added 2026-12-02: delivery proof photo taken on the staff field app
+  // (saveDeliveryPhoto). Appended at the end, same reason.
+  'deliveryPhotoUrl'];
 // 'delivering' sits between confirmed and done — a driver sets it when they
 // actually leave with the gear, which is also what starts auto-GPS sharing
 // in dispatch.html (see updateDriverLocation).
@@ -3332,6 +3339,11 @@ function doPost(e) {
       if (!_dispatchAuthOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
       return _json(saveFieldSignature(payload));
     }
+    if (payload.action === 'saveDeliveryPhoto') {
+      // Staff field app: delivery proof photo at handover.
+      if (!_dispatchAuthOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
+      return _json(saveDeliveryPhoto(payload));
+    }
     if (payload.action === 'deleteBooking') {
       // Admin-only — this is an irreversible row delete (guest PII, deposit
       // data, everything), a different trust level than update_status.
@@ -3481,6 +3493,11 @@ function doPost(e) {
       // URLs/query strings entirely for this sensitive-PII action.
       if (!_authOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
       return _json(getIdPhoto(payload));
+    }
+    if (payload.action === 'getDeliveryPhoto') {
+      // Admin only — the photo shows guests.
+      if (!_authOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
+      return _json(getDeliveryPhoto(payload));
     }
     if (payload.action === 'getSignature') {
       // Same POST-only, token-gated posture as getIdPhoto.
@@ -4115,7 +4132,7 @@ function checkBooking(p) {
 //   PLATFORM_PAY_ON      true to show the "Pay deposit by card" button, anything else hides it
 var PLATFORM_URL = 'https://aquatic-platform.onrender.com';
 var PLATFORM_SLUG = 'aquatic-paradise';
-var DEPOSIT_PCT = 30;      // keep in step with apr-config.js depositPct
+var DEPOSIT_PCT = 25;      // keep in step with apr-config.js depositPct
 var DEPOSIT_MIN_XCD = 20;  // keep in step with apr-config.js depositMinXCD
 var PAY_LINK_DAYS = 7;
 
@@ -4513,6 +4530,71 @@ function saveFieldSignature(p) {
     return { ok: false, error: 'Booking not found' };
   } catch (err) {
     return _fail('saveFieldSignature', err);
+  }
+}
+
+// Staff field app — saves the delivery proof photo to a private Drive folder
+// and links it on the booking as deliveryPhotoUrl. A newer photo replaces the
+// link (retakes); the older file stays in the folder.
+function saveDeliveryPhoto(p) {
+  try {
+    if (!p || typeof p.ref !== 'string' || !p.ref.trim()) return { ok: false, error: 'Invalid ref' };
+    if (typeof p.photoBase64 !== 'string' || !p.photoBase64) return { ok: false, error: 'No photo' };
+    var base64 = p.photoBase64;
+    var commaIdx = base64.indexOf(',');
+    if (base64.slice(0, 5) === 'data:' && commaIdx !== -1) base64 = base64.slice(commaIdx + 1);
+    if (base64.length > MAX_DELIVERY_PHOTO_BASE64_LEN) return { ok: false, error: 'Photo is too large' };
+    var mime = (typeof p.mimeType === 'string' && /^image\/(jpeg|jpg|png|webp)$/i.test(p.mimeType)) ? p.mimeType : 'image/jpeg';
+
+    var sh = _sheet();
+    var data = sh.getDataRange().getValues();
+    var header = data[0] || [];
+    var refIdx = header.indexOf('ref');
+    var photoIdx = header.indexOf('deliveryPhotoUrl');
+    if (refIdx === -1 || photoIdx === -1) return { ok: false, error: 'Sheet not initialized' };
+
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][refIdx]) === String(p.ref)) {
+        var bytes;
+        try { bytes = Utilities.base64Decode(base64); } catch (decodeErr) { return { ok: false, error: 'Could not read the photo' }; }
+        var safeRef = String(p.ref).replace(/[^a-zA-Z0-9_-]/g, '');
+        var ext = /png/i.test(mime) ? 'png' : (/webp/i.test(mime) ? 'webp' : 'jpg');
+        var blob = Utilities.newBlob(bytes, mime, 'delivery_' + safeRef + '_' + Date.now() + '.' + ext);
+        var folders = DriveApp.getFoldersByName(DELIVERY_PHOTO_FOLDER_NAME);
+        var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(DELIVERY_PHOTO_FOLDER_NAME);
+        // Deliberately no setSharing(): private, viewed via getDeliveryPhoto.
+        var url = folder.createFile(blob).getUrl();
+        sh.getRange(i + 1, photoIdx + 1).setValue(url);
+        return { ok: true };
+      }
+    }
+    return { ok: false, error: 'Booking not found' };
+  } catch (err) {
+    return _fail('saveDeliveryPhoto', err);
+  }
+}
+
+// Admin view of the delivery photo — same token-gated, POST-only posture as getIdPhoto.
+function getDeliveryPhoto(p) {
+  try {
+    if (!p || typeof p.ref !== 'string' || !p.ref.trim()) return { ok: false, error: 'Invalid ref' };
+    var sh = _sheet();
+    var data = sh.getDataRange().getValues();
+    var header = data[0] || [];
+    var refIdx = header.indexOf('ref');
+    var urlIdx = header.indexOf('deliveryPhotoUrl');
+    if (refIdx === -1 || urlIdx === -1) return { ok: false, error: 'Sheet not initialized' };
+    var url = '';
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][refIdx]) === String(p.ref)) { url = String(data[i][urlIdx] || ''); break; }
+    }
+    if (!url) return { ok: false, error: 'No delivery photo for this booking' };
+    var match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (!match) return { ok: false, error: 'Could not resolve photo file' };
+    var blob = DriveApp.getFileById(match[1]).getBlob();
+    return { ok: true, mimeType: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
+  } catch (err) {
+    return _fail('getDeliveryPhoto', err);
   }
 }
 

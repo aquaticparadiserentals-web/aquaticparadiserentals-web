@@ -779,7 +779,7 @@ window.ACADEMY_WALKS = [
      }
     ],
     "t": "Delivery photo",
-    "c": "Gear, guests and life jackets all in the frame. Then send it on WhatsApp too."
+    "c": "Gear, guests and life jackets all in the frame. Wait for SAVED in the corner. If it says NOT SAVED, send it on WhatsApp."
    }
   ]
  },

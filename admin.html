@@ -1582,6 +1582,7 @@ function renderBookings() {
         ${b.idPhotoUrl && /^https?:/.test(b.idPhotoUrl)?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewIdPhoto(this.dataset.ref)">View ID</button>`:''}
         ${hasOnlineSig?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewSignature(this.dataset.ref)">View Signature${hasFieldSig?' (online)':''}</button>`:''}
         ${hasFieldSig?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewSignature(this.dataset.ref,'field')">View Signature (beach)</button>`:''}
+        ${b.deliveryPhotoUrl && /^https?:/.test(b.deliveryPhotoUrl)?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewDeliveryPhoto(this.dataset.ref)">View Delivery Photo</button>`:''}
       </div>
       ${sigSummary?`<div class="bk-detail" style="flex:1 1 100%;margin-top:6px">Waiver: ${sigSummary}</div>`:''}
       <div style="flex:1 1 100%;display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
@@ -3308,6 +3309,11 @@ async function viewIdPhoto(ref) {
 // which: 'field' = the signature drawn on the staff phone at handover.
 async function viewSignature(ref, which) {
   return _viewPhotoOverlay(ref, 'getSignature', 'signatureOverlay', 'signature', which ? { which } : null);
+}
+
+// Delivery proof photo taken on the staff field app — private, same pattern.
+async function viewDeliveryPhoto(ref) {
+  return _viewPhotoOverlay(ref, 'getDeliveryPhoto', 'deliveryPhotoOverlay', 'delivery photo');
 }
 
 async function _viewPhotoOverlay(ref, action, overlayId, label, extra) {

@@ -9,7 +9,7 @@ window.APR_CONFIG = {
 
   // ── DEPOSITS ──────────────────────────────────────────────────────
   // Guests see this deposit amount on the "Booking Received" screen.
-  depositPct: 30,        // % of the booking total
+  depositPct: 25,        // % of the booking total (matches rules.html)
   depositMinXCD: 20,     // never ask for less than this (unless the booking costs less)
   xcdPerUsd: 2.7,        // used to show the USD equivalent
 

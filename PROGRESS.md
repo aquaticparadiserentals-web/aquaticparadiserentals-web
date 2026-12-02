@@ -10,6 +10,18 @@ Build started 2026-06-20. 55+ commits.
 
 ---
 
+## Field app made honest + delivery photos + 25% deposit — PAGES LIVE 2026-12-02, backend needs laptop deploy
+
+- **Deposit is 25% everywhere** (owner's decision): apr-config.js, booking-page fallback + FAQ, Code.gs `DEPOSIT_PCT`, OPERATIONS.md. rules.html already said 25%.
+- **Gear check** (was "Scan gear"): it used to tick items "verified" by itself every 2.4 s and showed pre-ticked safety checks. Now nothing is ticked until staff tap each item and each safety check (life jackets fitted, whistles, wind/current); Continue stays locked until all are ticked. "Mark all" removed.
+- **Delivery photo is real**: opens the phone camera, shrinks to ~1280 px JPEG, saves via new `saveDeliveryPhoto` (staff token) to private Drive folder "APR Delivery Photos", linked on the booking as new column `deliveryPhotoUrl`. Corner label shows SAVED / NOT SAVED · SEND ON WHATSAPP. CEO Console booking card: **View Delivery Photo** (`getDeliveryPhoto`, admin token only).
+- **Delivery checks** (guest present, return time, items handed over) start unticked; **Mark delivered** needs all 3 and now actually sets the booking to Done (it used to only go back to the list). WhatsApp "Send" button now opens WhatsApp with the message; return time and place come from the booking, not "13:00".
+- **Removed demo numbers**: fixed date "14 May", "ENE 12kt · 28°C" wind, "4 dispatches · 2 returns due", "$1.0k XCD today", tab counts 4/7/2. Now real date (St Vincent time) and counts from the loaded bookings; weather shows "Check before launch" (no live weather feed in the app).
+- **Bottom menu** was position:absolute inside the scrolling page, so it sat over whatever was at that spot (it covered the safety checks). Now sticky at the bottom of the phone screen.
+- Academy L16 + walkthrough text updated (check for SAVED; WhatsApp only if NOT SAVED). Lesson screenshots still show the old screens — retake with tools/academy_shots.py later.
+- Tests: `node tests/delivery-photo.test.js` (9), `python3 tests/field_e2e.py` (14, phone browser: honest gear check, real photo, mark delivered, CEO views photo). Old live Code.gs checked: unknown saveDeliveryPhoto is rejected without writing anything.
+- Still demo in the field app: job card progress steps (fixed done/current/pending), phone status bar "9:41", Fleet screen data.
+
 ## CEO console + CEO password — BUILT & PAGES LIVE 2026-12-02, backend needs laptop deploy
 
 - admin.html is now the **CEO Console** (same sections: Today, Get Paid, Bookings, Dispatch, Customers, Inventory, Safety, Team, Drivers, Feedback, Commission, Partners, Cash flow, Chats, Messages, Staff Academy, Settings, Rates). Login is a password field.

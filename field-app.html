@@ -337,6 +337,37 @@ window.APR_DATA = {
   pricing
 };
 window.APR_GEAR_IMAGES = gearImages;
+// Real date and job counts for the header/stats (these used to be fixed demo text).
+window.aprDate = function (withYear) {
+  try {
+    return new Date().toLocaleDateString('en-GB', Object.assign({ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/St_Vincent' }, withYear ? { year: 'numeric' } : {})).replace(/,/g, '').replace(/^(\w+) /, withYear ? '$1 \u00B7 ' : '$1, ');
+  } catch (e) { return ''; }
+};
+window.aprJobStats = function () {
+  var jobs = (window.APR_DATA && window.APR_DATA.todayDispatches) || [];
+  var by = function (st) { return jobs.filter(function (j) { return j.backendStatus === st; }).length; };
+  var itemsOut = jobs.filter(function (j) { return j.backendStatus === 'delivering'; }).reduce(function (n, j) { return n + ((j.items && j.items.length) || 0); }, 0);
+  return { jobs: jobs.length, pending: by('pending') + by('confirmed'), out: itemsOut, done: by('done') };
+};
+// Shrinks a camera photo to max 1280px JPEG so it uploads on weak island signal.
+window.aprShrinkPhoto = function (file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+};
+window.aprJobLine = function () {
+  var s = window.aprJobStats();
+  return s.jobs + ' dispatch' + (s.jobs === 1 ? '' : 'es') + ' \u00B7 ' + s.done + ' done';
+};
 window.APR_BOOKING_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdXT9U010JTZ6MJHf7Afb7hzXq-xvss3ml9CfUdrgwSlH4Lbg/viewform";
   </script>
 
@@ -1394,10 +1425,12 @@ function TabBar({
   }];
   return /*#__PURE__*/React.createElement("div", {
     style: {
-      position: "absolute",
+      // Sticky, not absolute: an absolute bar was pinned to one spot in the
+      // page, scrolled with it, and covered whatever sat there (e.g. the
+      // safety checks). Sticky keeps it at the bottom of the phone screen.
+      position: "sticky",
       bottom: 18,
-      left: 16,
-      right: 16,
+      margin: "0 16px",
       background: theme.paper,
       borderRadius: 30,
       padding: "9px 8px",
@@ -1650,27 +1683,27 @@ function ScreenWelcome({
     }
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, {
     theme: t
-  }, "Thursday, 14 May"), /*#__PURE__*/React.createElement("div", {
+  }, window.aprDate(false)), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: tFont.display,
       fontSize: 17,
       marginTop: 3,
       color: t.ink
     }
-  }, "4 dispatches \xB7 2 returns due")), /*#__PURE__*/React.createElement("div", {
+  }, window.aprJobLine())), /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "right"
     }
   }, /*#__PURE__*/React.createElement(Eyebrow, {
     theme: t
-  }, "Wind"), /*#__PURE__*/React.createElement("div", {
+  }, "Weather"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: tFont.mono,
       fontSize: 11,
       color: t.ink,
       marginTop: 3
     }
-  }, "ENE 12kt \xB7 28\xB0C"))), /*#__PURE__*/React.createElement("div", {
+  }, "Check before launch"))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       flexDirection: "column",
@@ -1814,6 +1847,14 @@ function ScreenToday({
   const isDark = t.name === "Midnight";
   const [tab, setTab] = uSt("today");
   const jobs = window.APR_DATA.todayDispatches;
+  // Real tab counts/filters (these were fixed demo numbers 4 / 7 / 2).
+  const todayStr = (function () { try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/St_Vincent" }); } catch (e) { return new Date().toISOString().slice(0, 10); } })();
+  const jobsFor = which => jobs.filter(j => {
+    if (which === "done") return j.backendStatus === "done";
+    if (j.backendStatus === "done") return false;
+    const later = j.date && j.date > todayStr;
+    return which === "upcoming" ? later : !later;
+  });
   return /*#__PURE__*/React.createElement("div", {
     style: {
       paddingBottom: 100
@@ -1866,7 +1907,7 @@ function ScreenToday({
     }
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Eyebrow, {
     theme: t
-  }, "Thursday \xB7 14 May 2026"), /*#__PURE__*/React.createElement("div", {
+  }, window.aprDate(true)), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: tFont.display,
       fontSize: 36,
@@ -1890,19 +1931,10 @@ function ScreenToday({
       gridTemplateColumns: "repeat(4, 1fr)",
       gap: 8
     }
-  }, [{
-    k: "04",
-    l: "Dispatches"
-  }, {
-    k: "11",
-    l: "Items out"
-  }, {
-    k: "02",
-    l: "Returns"
-  }, {
-    k: "$1.0k",
-    l: "XCD today"
-  }].map((m, i) => /*#__PURE__*/React.createElement("div", {
+  }, (function () {
+    var st = window.aprJobStats(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return [{ k: two(st.jobs), l: "Dispatches" }, { k: two(st.pending), l: "To go" }, { k: two(st.out), l: "Items out" }, { k: two(st.done), l: "Done" }];
+  })().map((m, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
     style: {
       textAlign: i === 0 ? "left" : "center",
@@ -1936,15 +1968,15 @@ function ScreenToday({
   }, [{
     id: "today",
     label: "Today",
-    count: 4
+    count: jobsFor("today").length
   }, {
     id: "upcoming",
     label: "Upcoming",
-    count: 7
+    count: jobsFor("upcoming").length
   }, {
     id: "done",
     label: "Done",
-    count: 2
+    count: jobsFor("done").length
   }].map(x => /*#__PURE__*/React.createElement("button", {
     key: x.id,
     onClick: () => setTab(x.id),
@@ -1982,7 +2014,7 @@ function ScreenToday({
       flexDirection: "column",
       gap: 10
     }
-  }, jobs.map((j, idx) => {
+  }, jobsFor(tab).map((j, idx) => {
     const sm = statusMeta(j.status, t);
     return /*#__PURE__*/React.createElement("button", {
       key: j.id,
@@ -2594,20 +2626,16 @@ function ScreenScan({
   const t = theme;
   const isDark = t.name === "Midnight";
   const j = job ?? window.APR_DATA.todayDispatches[0];
-  const [scanned, setScanned] = uSs([j.items[0].code]); // first item pre-scanned
-  const [scanning, setScanning] = uSs(true);
-  uEs(() => {
-    // simulate auto-scan progression: every 2.2s "find" the next item
-    if (!scanning) return;
-    const next = j.items.find(it => !scanned.includes(it.code));
-    if (!next) {
-      setScanning(false);
-      return;
-    }
-    const id = setTimeout(() => setScanned(s => [...s, next.code]), 2400);
-    return () => clearTimeout(id);
-  }, [scanned, scanning, j.items]);
-  const allDone = scanned.length === j.items.length;
+  // Honest gear check: nothing is ticked until staff tap it themselves.
+  // (This used to simulate a scanner that "verified" items on its own.)
+  const [scanned, setScanned] = uSs([]);
+  const [scanning, setScanning] = uSs(false);
+  const [pre, setPre] = uSs([false, false, false]);
+  const toggleItem = code => setScanned(s => s.includes(code) ? s.filter(c => c !== code) : [...s, code]);
+  const togglePre = i => setPre(p => p.map((v, k) => k === i ? !v : v));
+  const itemsDone = scanned.length === j.items.length;
+  const allDone = itemsDone && pre.every(Boolean);
+  const remaining = (j.items.length - scanned.length) + pre.filter(v => !v).length;
   const latest = j.items.find(it => it.code === scanned[scanned.length - 1]);
   return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -2618,7 +2646,7 @@ function ScreenScan({
     }
   }, /*#__PURE__*/React.createElement(TopBar, {
     theme: t,
-    title: "Scan gear",
+    title: "Gear check",
     subtitle: `Job · ${j.id}`,
     onBack: () => go("job")
   }), /*#__PURE__*/React.createElement("div", {
@@ -2732,7 +2760,7 @@ function ScreenScan({
       right: c.right,
       bottom: c.bottom
     }
-  })), !allDone && /*#__PURE__*/React.createElement("div", {
+  })), false && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       top: 30,
@@ -2765,9 +2793,9 @@ function ScreenScan({
       height: 6,
       borderRadius: 999,
       background: allDone ? t.success : t.gold,
-      animation: allDone ? "none" : "pulse 1.4s infinite"
+      animation: "none"
     }
-  }), allDone ? "ALL ITEMS VERIFIED" : `SCANNING · ${latest ? latest.code : "—"}`), /*#__PURE__*/React.createElement("div", {
+  }), itemsDone ? "ALL ITEMS CHECKED" : "TAP EACH ITEM BELOW WHEN CHECKED"), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       top: 18,
@@ -2815,12 +2843,10 @@ function ScreenScan({
     }
   }, /*#__PURE__*/React.createElement(Eyebrow, {
     theme: t
-  }, "Manifest \xB7 ", scanned.length, "/", j.items.length, " verified"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      setScanned(j.items.map(i => i.code));
-      setScanning(false);
-    },
+  }, "Manifest \xB7 ", scanned.length, "/", j.items.length, " checked"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {},
     style: {
+      display: "none",
       background: "transparent",
       border: "none",
       color: t.inkSoft,
@@ -2842,7 +2868,13 @@ function ScreenScan({
     const done = scanned.includes(it.code);
     return /*#__PURE__*/React.createElement("div", {
       key: it.code,
+      role: "checkbox",
+      "aria-checked": done,
+      tabIndex: 0,
+      onClick: () => toggleItem(it.code),
+      onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleItem(it.code); } },
       style: {
+        cursor: "pointer",
         padding: "12px 14px",
         display: "flex",
         alignItems: "center",
@@ -2896,7 +2928,7 @@ function ScreenScan({
         fontSize: 9,
         color: t.inkFaint
       }
-    }, done ? "09:0" + (i + 2) + "AM" : "—"));
+    }, done ? "CHECKED" : "TAP"));
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 14,
@@ -2915,17 +2947,23 @@ function ScreenScan({
       gap: 8
     }
   }, [{
-    l: "PFDs verified at dispatch",
-    on: true
+    l: "Life jacket (PFD) fitted for every guest",
+    on: pre[0]
   }, {
-    l: "Safety whistles confirmed",
-    on: true
+    l: "Safety whistle on every life jacket",
+    on: pre[1]
   }, {
-    l: "Wind / current acceptable (ENE 12kt)",
-    on: true
+    l: "Wind and current checked: safe to go out",
+    on: pre[2]
   }].map((c, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
+    role: "checkbox",
+    "aria-checked": c.on,
+    tabIndex: 0,
+    onClick: () => togglePre(i),
+    onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePre(i); } },
     style: {
+      cursor: "pointer",
       display: "flex",
       alignItems: "center",
       gap: 10
@@ -2961,7 +2999,7 @@ function ScreenScan({
     color: allDone ? t.gold : t.inkFaint,
     ink: isDark ? t.bg : "#fff",
     onClick: () => allDone && go("waiver")
-  }, allDone ? "Continue to waiver" : `Scanning · ${scanned.length}/${j.items.length}`, /*#__PURE__*/React.createElement(Icons.arrowR, {
+  }, allDone ? "Continue to waiver" : `Tick ${remaining} more to continue`, /*#__PURE__*/React.createElement(Icons.arrowR, {
     size: 14
   }))), /*#__PURE__*/React.createElement(TabBar, {
     theme: t,
@@ -3318,8 +3356,41 @@ function ScreenDeliver({
   const t = theme;
   const isDark = t.name === "Midnight";
   const j = job ?? window.APR_DATA.todayDispatches[0];
-  const [photoTaken, setPhotoTaken] = uSd(false);
+  // Real delivery photo: opens the phone camera, shrinks the picture, and saves
+  // it privately on the booking (saveDeliveryPhoto). Used to be a drawing.
+  const [photo, setPhoto] = uSd(null);
+  const [photoAt, setPhotoAt] = uSd("");
+  const [saveState, setSaveState] = uSd("");
+  const photoTaken = !!photo;
+  const setPhotoTaken = v => { if (!v) { setPhoto(null); setSaveState(""); } };
   const [confirmed, setConfirmed] = uSd(false);
+  const [checks, setChecks] = uSd({ present: false, tide: false, kit: false });
+  const toggleCheck = id => setChecks(c => Object.assign({}, c, { [id]: !c[id] }));
+  const allChecked = checks.present && checks.tide && checks.kit;
+  const endTime = String(j.when || "").split("\u2013")[1] ? String(j.when).split("\u2013")[1].trim() : "";
+  const place = j.location || "your spot";
+  const camId = "aprDeliveryCam";
+  const openCamera = () => { const el = document.getElementById(camId); if (el) { el.value = ""; el.click(); } };
+  const onPhoto = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    window.aprShrinkPhoto(file).then(dataUrl => {
+      setPhoto(dataUrl);
+      setPhotoAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "America/St_Vincent" }));
+      if (!j.ref || typeof apiCall !== "function") { setSaveState("failed"); return; }
+      setSaveState("saving");
+      apiCall({ action: "saveDeliveryPhoto", token: TOKEN, ref: j.ref, photoBase64: dataUrl.split(",")[1], mimeType: "image/jpeg" })
+        .then(res => setSaveState(res && res.ok ? "saved" : "failed"))
+        .catch(() => setSaveState("failed"));
+    }).catch(() => setSaveState("failed"));
+  };
+  const saveLabel = saveState === "saved" ? "SAVED" : saveState === "saving" ? "SAVING\u2026" : saveState === "failed" ? "NOT SAVED \u00B7 SEND ON WHATSAPP" : "";
+  const guestMsg = "Hi " + String(j.guest || "").split(" ")[0] + " \u2014 your gear is set up at " + place + ". " + j.items.length + " items checked-in." + (endTime ? " Return by " + endTime + "." : "") + " Reply here if you need a hand. Enjoy the bay! \uD83C\uDFDD";
+  const sendWhatsApp = () => {
+    const num = String(j.whatsapp || "").replace(/\D/g, "");
+    if (!num) return;
+    window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(guestMsg), "_blank", "noopener");
+  };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       paddingBottom: 110
@@ -3371,8 +3442,15 @@ function ScreenDeliver({
       textTransform: "uppercase",
       color: t.inkFaint
     }
-  }, "Include gear, guest, and PFDs in frame"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => setPhotoTaken(true),
+  }, "Include gear, guest, and PFDs in frame"), /*#__PURE__*/React.createElement("input", {
+    id: camId,
+    type: "file",
+    accept: "image/*",
+    capture: "environment",
+    onChange: onPhoto,
+    style: { display: "none" }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: openCamera,
     style: {
       marginTop: 6,
       padding: "10px 18px",
@@ -3454,7 +3532,11 @@ function ScreenDeliver({
     stroke: t.ink,
     strokeWidth: "2",
     opacity: ".7"
-  })), /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("img", {
+    src: photo,
+    alt: "Delivery photo",
+    style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       position: "absolute",
       inset: 0,
@@ -3479,7 +3561,7 @@ function ScreenDeliver({
       padding: "5px 10px",
       borderRadius: 4
     }
-  }, "09:12 \xB7 ", j.location.toUpperCase()), /*#__PURE__*/React.createElement("button", {
+  }, photoAt, saveLabel ? " \xB7 " + saveLabel : ""), /*#__PURE__*/React.createElement("button", {
     onClick: () => setPhotoTaken(false),
     style: {
       width: 30,
@@ -3523,18 +3605,24 @@ function ScreenDeliver({
   }, [{
     id: "present",
     label: "Guest present & briefed",
-    on: true
+    on: checks.present
   }, {
     id: "tide",
-    label: "End-time set 13:00",
-    on: true
+    label: endTime ? `Return time agreed: ${endTime}` : "Return time agreed with guest",
+    on: checks.tide
   }, {
     id: "kit",
     label: `${j.items.length} items handed over`,
-    on: true
+    on: checks.kit
   }].map((row, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
+    role: "checkbox",
+    "aria-checked": row.on,
+    tabIndex: 0,
+    onClick: () => toggleCheck(row.id),
+    onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCheck(row.id); } },
     style: {
+      cursor: "pointer",
       padding: "11px 14px",
       display: "flex",
       alignItems: "center",
@@ -3546,13 +3634,14 @@ function ScreenDeliver({
       width: 20,
       height: 20,
       borderRadius: 5,
-      background: t.success,
+      background: row.on ? t.success : "transparent",
+      border: row.on ? "none" : `1.5px solid ${t.ruleStrong}`,
       color: "#fff",
       display: "flex",
       alignItems: "center",
       justifyContent: "center"
     }
-  }, /*#__PURE__*/React.createElement(Icons.check, {
+  }, row.on && /*#__PURE__*/React.createElement(Icons.check, {
     size: 12,
     stroke: "#fff"
   })), /*#__PURE__*/React.createElement("span", {
@@ -3616,6 +3705,7 @@ function ScreenDeliver({
       color: t.inkFaint
     }
   }, j.guest)), /*#__PURE__*/React.createElement("button", {
+    onClick: sendWhatsApp,
     style: {
       padding: "5px 10px",
       border: "none",
@@ -3646,19 +3736,21 @@ function ScreenDeliver({
       lineHeight: 1.5,
       border: `1px solid ${t.rule}`
     }
-  }, "Hi ", j.guest.split(" ")[0], " \u2014 your gear is set up at ", /*#__PURE__*/React.createElement("strong", null, j.location), ".", j.items.length, " items checked-in. Return by ", /*#__PURE__*/React.createElement("strong", null, "13:00"), ". Reply here if you need a hand. Enjoy the bay! \uD83C\uDFDD"))), /*#__PURE__*/React.createElement("div", {
+  }, "Hi ", j.guest.split(" ")[0], " \u2014 your gear is set up at ", /*#__PURE__*/React.createElement("strong", null, place), ".", j.items.length, " items checked-in.", endTime ? " Return by " : "", endTime && /*#__PURE__*/React.createElement("strong", null, endTime), endTime ? "." : "", " Reply here if you need a hand. Enjoy the bay! \uD83C\uDFDD"))), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "18px 22px 0"
     }
   }, /*#__PURE__*/React.createElement(FillButton, {
     theme: t,
-    color: confirmed ? t.success : t.gold,
+    color: confirmed ? t.success : allChecked ? t.gold : t.inkFaint,
     ink: isDark ? t.bg : "#fff",
     onClick: () => {
+      if (!allChecked || confirmed) return;
       setConfirmed(true);
+      if (typeof window.aprSetStatus === "function") window.aprSetStatus("done");
       setTimeout(() => go("today"), 900);
     }
-  }, confirmed ? "Delivery complete ✓" : "Mark delivered & notify guest", !confirmed && /*#__PURE__*/React.createElement(Icons.check, {
+  }, confirmed ? "Delivery complete ✓" : allChecked ? "Mark delivered" : "Tick the 3 checks above", !confirmed && /*#__PURE__*/React.createElement(Icons.check, {
     size: 14
   })), /*#__PURE__*/React.createElement("button", {
     onClick: () => go("today"),
@@ -4268,6 +4360,7 @@ function mapJob(b) {
     ref: nav(b.ref),
     when: (timeShort || "—") + " – " + (end || timeShort || ""),
     timeShort: timeShort || "—",
+    date: dt.indexOf("T") >= 0 ? dt.split("T")[0] : "",
     duration: dur,
     guest: name,
     party: nav(b.groupSize) || 1,
@@ -4442,6 +4535,7 @@ function FieldApp(props) {
       setMsg("Offline — can't reach backend.");
     });
   }
+  window.aprSetStatus = function (back) { setStatus(back); };
   function setStatus(back) {
     if (!activeJob) return;
     setBusy(true);

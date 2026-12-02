@@ -35,7 +35,7 @@ function makeEnv() {
     Utilities: {
       getUuid: () => { uuidN++; return ('0000000' + uuidN.toString(16)).slice(-8) + '-aaaa-bbbb-cccc-' + ('00000000000' + uuidN).slice(-12); },
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: b => Buffer.from(b).toString('base64'),
-      newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes }),
+      newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes, getContentType: () => mime }),
       computeDigest: (alg, s) => Array.from(require('crypto').createHash('sha256').update(s).digest()).map(b => b > 127 ? b - 256 : b),
       DigestAlgorithm: { SHA_256: 'sha256' },
     },

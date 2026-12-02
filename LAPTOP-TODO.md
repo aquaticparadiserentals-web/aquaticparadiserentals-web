@@ -2,9 +2,11 @@
 
 Do these on the PC, in order. Each one says how long it takes.
 
-## ⭐ DO THIS FIRST: Turn on the Staff Academy, CEO password + Team busy switch (10 min)
-The Staff Academy pages, the CEO login and the "Team busy" switch are already live
-(2026-12-02). All three still need the Google backend updated. One update does all three.
+## ⭐ DO THIS FIRST: Turn on the Staff Academy, CEO password, delivery photos + Team busy switch (10 min)
+The Staff Academy pages, the CEO login, field-app delivery photos, the 25% deposit and the
+"Team busy" switch are already live (2026-12-02). They still need the Google backend updated.
+One update does all of them. Until then, field-app delivery photos show "NOT SAVED"
+(staff send them on WhatsApp), and a card-payment link (if switched on) would still ask 30%.
 Until you do this, the Academy only saves progress on each person's own phone,
 you can't set your CEO password (your old 4-digit admin PIN still signs you in),
 and the dispatch Chat "Turn Off" button won't work.
@@ -32,7 +34,8 @@ Then, on the site:
    Safety lessons (L04–L08, L15, L19, L20) need your qualified reviewer's name.
    Ask them to confirm the wind limits taught (28 / 37 km/h).
 3. **Settings:** fill in the trial pay rate, hours and commission, then tick "Terms approved".
-4. Deposit: rules.html says 25%, apr-config.js asks 30%. Pick one and tell Claude.
+4. Test a delivery photo: field app → a job → Delivered + photo proof → take a photo → corner says SAVED.
+   Then CEO Console → Bookings → that booking → View Delivery Photo.
 5. Test the busy switch: dispatch → Chat → Turn Off → booking-page chat says "Team busy". Then Make Available.
 
 ## 1. Check the chat wording is live (2 min)

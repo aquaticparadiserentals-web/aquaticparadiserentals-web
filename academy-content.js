@@ -542,7 +542,7 @@
         { t: 'Signature and ticks', c: 'Guest signature, "life jackets fitted" and "safety brief given" ticked in the field app.', img: sh('field-handover', 'Signature and safety ticks') },
         { t: 'Delivery photo', c: 'One clear photo: all the gear, the guests, life jackets visible.', img: sh('field-proof', 'Delivery photo step') },
         { t: 'Gear codes', c: 'Note the codes handed over, e.g. PB-3, SK-5.', icon: 'list' },
-        { t: 'Send the photo too', c: 'The field app photo step does not save the photo yet — also send it to the team WhatsApp.', icon: 'whatsapp', warn: 'Until the photo upload is built, WhatsApp is the record.' },
+        { t: 'Check it saved', c: 'After the photo, the corner label says SAVED. If it says NOT SAVED (no signal), send the photo to the team WhatsApp instead.', icon: 'whatsapp', warn: 'NOT SAVED means there is no record yet: WhatsApp it before you leave the beach.' },
       ],
       compare: [
         { title: 'Complete and incomplete delivery documentation', good: { img: sv('cmp-docs-good', 'Delivery record with signature, safety ticks, gear codes and photo'), c: 'Signature, ticks, codes, photo.' }, bad: { img: sv('cmp-docs-bad', 'Delivery record missing signature and photo'), c: 'No signature, no photo — incomplete.' } },

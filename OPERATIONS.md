@@ -364,7 +364,7 @@ This manual intentionally excludes every password, PIN, account number, and API 
 ## Online card deposits through the Aquatic Paradise Platform
 
 Guests can pay the deposit by card on the platform's secure checkout (WiPay). This script signs the
-pay link with the price-list deposit (30%, min XCD 20), so the amount can't be changed in the browser.
+pay link with the price-list deposit (25%, min XCD 20), so the amount can't be changed in the browser.
 When WiPay confirms a **live** payment, the platform sends a signed note and the deposit is marked
 received on the booking; the guest gets a receipt email. Test payments are emailed to you only.
 
