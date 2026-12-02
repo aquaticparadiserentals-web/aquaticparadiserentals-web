@@ -1,14 +1,43 @@
-# Laptop to-do (saved 2026-11-11)
+# Laptop to-do (updated 2026-12-02)
 
 Do these on the PC, in order. Each one says how long it takes.
+
+## ⭐ DO THIS FIRST: Turn on the Staff Academy backend + Team busy switch (10 min)
+The Staff Academy pages are already live (put live 2026-12-02). The "Team busy"
+switch pages are live too. Both still need the Google backend updated. One update does both.
+Until you do this, the Academy only saves progress on each person's own phone,
+and the dispatch Chat "Turn Off" button won't work.
+
+```
+cd <your aquaticparadiserentals-web folder>
+git checkout main
+git pull origin main
+clasp push
+clasp deploy -i AKfycbzr1KHela518-pgQ3dJyvv77tm9z2JWo_TTovRNys6RwYNBIUfdyJKxGF_ETzNk9m47Ww
+```
+**Always use `-i` with that exact ID.** Without it you get a new URL and the whole site breaks.
+**Push from `main` only.** Don't push from an old branch: it would wipe the Academy backend.
+
+If clasp isn't set up: `npm install -g @google/clasp`, then `clasp login`
+(sign in as delroystapleton908@gmail.com). See OPERATIONS.md §6.
+
+Then, on the site:
+1. Admin → 🎓 Staff Academy → sign in with your admin PIN.
+2. **Content:** review and publish lessons. Staff see nothing until you publish.
+   Safety lessons (L04–L08, L15, L19, L20) need your qualified reviewer's name.
+   Ask them to confirm the wind limits taught (28 / 37 km/h).
+3. **Settings:** fill in the trial pay rate, hours and commission, then tick "Terms approved".
+4. Deposit: rules.html says 25%, apr-config.js asks 30%. Pick one and tell Claude.
+5. Test the busy switch: dispatch → Chat → Turn Off → booking-page chat says "Team busy". Then Make Available.
 
 ## 1. Check the chat wording is live (2 min)
 - Open https://aquaticparadiserental.vacations on your phone, open the chat.
 - Top line should say **Team available · usually replies in minutes** (8 AM–6 PM)
   or **Team offline · back at 8 AM** (after hours). Already pushed 2026-11-11.
 
-## 2. Turn on the "Team busy" switch (15 min)
-The code is ready on the branch **`laptop/busy-switch`** — not live yet.
+## 2. ✅ Covered by the ⭐ step above (kept for reference, don't run these commands)
+The busy-switch pages were already merged into main. The ⭐ backend update turns it on.
+Old notes: the code was on the branch **`laptop/busy-switch`**.
 It adds a **💬 Chat** row in dispatch → Equipment & Services. Tap **Turn Off** =
 guests see **Team busy · replies may take a little longer**. Tap **Make Available** = back to normal.
 
