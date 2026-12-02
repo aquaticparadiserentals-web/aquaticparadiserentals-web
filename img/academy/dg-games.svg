@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 616" role="img" aria-labelledby="t d" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<title id="t">Beach paddle game diagram</title><desc id="d">Two paddles and one ball, the parts of a beach paddle game set.</desc>
+<rect width="800" height="616" fill="#FFFFFF"/>
+<text x="400" y="44" text-anchor="middle" font-size="26" font-weight="800" fill="#0B2545">Beach paddle game set</text><ellipse cx="260" cy="220" rx="100" ry="110" fill="#E6B942" stroke="#0B2545" stroke-width="3"/><rect x="244" y="320" width="32" height="110" rx="12" fill="#13232F"/><ellipse cx="520" cy="220" rx="100" ry="110" fill="#E6B942" stroke="#0B2545" stroke-width="3"/><rect x="504" y="320" width="32" height="110" rx="12" fill="#13232F"/><circle cx="680" cy="380" r="28" fill="#E8735A" stroke="#0B2545" stroke-width="3"/><line x1="260" y1="200" x2="120" y2="100" stroke="#0B2545" stroke-width="2.5"/><circle cx="260" cy="200" r="5" fill="#0B2545"/><circle cx="120" cy="100" r="17" fill="#0B2545" stroke="#fff" stroke-width="3"/><text x="120" y="106" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">1</text><line x1="520" y1="400" x2="620" y2="470" stroke="#0B2545" stroke-width="2.5"/><circle cx="520" cy="400" r="5" fill="#0B2545"/><circle cx="620" cy="470" r="17" fill="#0B2545" stroke="#fff" stroke-width="3"/><text x="620" y="476" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">2</text><line x1="680" y1="380" x2="740" y2="290" stroke="#0B2545" stroke-width="2.5"/><circle cx="680" cy="380" r="5" fill="#0B2545"/><circle cx="740" cy="290" r="17" fill="#0B2545" stroke="#fff" stroke-width="3"/><text x="740" y="296" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">3</text>
+<rect x="16" y="500" width="768" height="82" rx="14" fill="#F4F8F9"/>
+<circle cx="40.0" cy="523" r="13" fill="#0B2545"/><text x="40.0" y="529" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">1</text>
+<text x="62.0" y="529" font-size="19" fill="#13232F">Paddle (2 per set)</text>
+<circle cx="40.0" cy="557" r="13" fill="#0B2545"/><text x="40.0" y="563" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">2</text>
+<text x="62.0" y="563" font-size="19" fill="#13232F">Grip</text>
+<circle cx="430.0" cy="523" r="13" fill="#0B2545"/><text x="430.0" y="529" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">3</text>
+<text x="452.0" y="529" font-size="19" fill="#13232F">Ball (1 per set)</text>
+<text x="786" y="604" text-anchor="end" font-size="14" fill="#5B6B73">Instructional illustration · not a photo · Aquatic Paradise Rentals</text>
+</svg>

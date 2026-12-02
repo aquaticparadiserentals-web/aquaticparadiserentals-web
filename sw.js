@@ -1,7 +1,7 @@
-// APR Service Worker v13.0
+// APR Service Worker v14.0
 // Everything is network-first, so upgrades need no version bump to reach phones.
 // Bumping CACHE only clears out old offline copies.
-const CACHE = 'apr-v13';
+const CACHE = 'apr-v14';
 const ASSETS = [
   './manifest.json',
   './logo.jpg',
@@ -17,6 +17,11 @@ const ASSETS = [
   './chat-media.js',
   './chat-call.js',
   './auto-update.js',
+  './academy.html',
+  './academy-app.js',
+  './academy-content.js',
+  './academy-config.js',
+  './academy-walkthroughs.js',
   './img/gear/SUP.jpg',
   './img/gear/KAY.jpg',
   './img/gear/KAY2.jpg',

@@ -1,0 +1,24 @@
+// Local stand-in for the live Apps Script URL, running the real Code.gs in
+// the in-memory fake. Used by the browser tests and screenshot scripts.
+//   node tests/academy-mock-backend.js 8790   (PINs: admin 1784, staff 5150)
+const http = require('http');
+const { makeEnv } = require('./gas-fake');
+const env = makeEnv();
+env.ctx.seedDefaultPins();
+env.ctx.addStaff({ name: 'Kevin Demo', role: 'Trainee — gear & guests', phone: '000', commissionPct: 10 });
+env.ctx.addStaff({ name: 'Shamar Demo', role: 'Ground operations lead', phone: '000', commissionPct: 15 });
+const port = Number(process.argv[2]) || 8790;
+http.createServer((req, res) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+  let body = '';
+  req.on('data', c => body += c);
+  req.on('end', () => {
+    try {
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname === '/__reset') { process.exit(0); }
+      const out = req.method === 'POST' ? env.ctx.doPost({ postData: { contents: body } }) : env.ctx.doGet({ parameter: Object.fromEntries(url.searchParams) });
+      res.writeHead(200, cors); res.end(out.s);
+    } catch (e) { res.writeHead(500, cors); res.end(JSON.stringify({ ok: false, error: String(e) })); }
+  });
+}).listen(port, () => console.log('mock backend on ' + port));

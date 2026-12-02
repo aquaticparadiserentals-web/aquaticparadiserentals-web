@@ -5,6 +5,7 @@
  *         Execute as: Me | Who has access: Anyone
  *
  * Sheet tab: BOOKINGS (auto-created on first booking)
+ * Staff Academy tabs: ACADEMY_EVENTS, ACADEMY_CONTENT, ACADEMY_MEDIA (auto-created)
  * Columns: ref | fname | lname | phone | email | datetime | groupSize |
  *          gear | duration | total | referral | notes | waiverAccepted |
  *          waiverTimestamp | source | Timestamp | NotifiedAt | idPhotoUrl |
@@ -3074,6 +3075,11 @@ function doGet(e) {
       }
       return _json(saveBooking(parsed));
     }
+    if (p.action === 'academyInfo') {
+      // Public, no data — lets the Staff Academy page know this backend
+      // has the academy actions (see _academyRoute).
+      return _json(academyInfo());
+    }
     if (p.action === 'getSitePhotos') {
       // Public, no token — these are marketing images meant for the
       // public booking page to display.
@@ -3194,6 +3200,10 @@ function doPost(e) {
     if (!_rateLimitOk('api', API_RATE_LIMIT_MAX_PER_MINUTE)) {
       return _json({ ok: false, error: 'Too many requests — please wait a minute.' });
     }
+
+    // Staff Academy (training). Token checks live inside _academyRoute.
+    var academyRes = _academyRoute(payload);
+    if (academyRes) return _json(academyRes);
 
     if (['staffGetChats', 'staffGetChatThread', 'staffChatReply', 'staffChatAttach'].indexOf(payload.action) !== -1) {
       // Staff PIN (Dispatch console) — threads without guest phone numbers.
@@ -3445,6 +3455,369 @@ function doPost(e) {
   } catch (err) {
     return _json(_fail('doPost', err));
   }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// ── STAFF ACADEMY (training system — academy.html) ──
+// Added 2026-12. Self-contained: three new sheets, one Drive folder, one
+// Script Property. Nothing here reads or changes bookings except the
+// read-only trial sales count in academyOverview().
+//
+// Trust model (same as the rest of this file):
+//   • staff token (dispatch PIN)  → own training progress, published
+//     lessons, roster names, inventory labels. No prices, no revenue.
+//   • admin token (owner PIN)     → everything, incl. approvals, uploads,
+//     sign-offs, mistake log, trial terms and trial sales.
+// Safety-critical lessons can only be approved/published with a named,
+// qualified reviewer recorded (enforced here, not just in the page).
+// ══════════════════════════════════════════════════════════════════════
+var ACADEMY_EVENTS_SHEET = 'ACADEMY_EVENTS';
+var ACADEMY_CONTENT_SHEET = 'ACADEMY_CONTENT';
+var ACADEMY_MEDIA_SHEET = 'ACADEMY_MEDIA';
+var ACADEMY_MEDIA_FOLDER = 'APR Academy Media';
+var ACADEMY_SETTINGS_PROP = 'academy_settings';
+var ACADEMY_STAFF_EVENT_TYPES = ['lesson_studied', 'lesson_complete', 'quiz_attempt', 'practical_check', 'roleplay_attempt', 'sandbox_complete', 'walk_complete', 'shift_report'];
+var ACADEMY_OWNER_EVENT_TYPES = ['owner_signoff', 'mistake'];
+var ACADEMY_STATUSES = ['draft', 'awaiting_owner', 'awaiting_safety', 'approved', 'published', 'revision', 'archived'];
+// Built-in lessons that are safety-critical (must match safety:true in academy-content.js).
+var ACADEMY_SAFETY_LESSONS = ['L04', 'L05', 'L06', 'L07', 'L08', 'L15', 'L19', 'L20'];
+var ACADEMY_MEDIA_RULES = {
+  image: { re: /^image\/(jpeg|png|webp)$/, max: 4000000 },
+  audio: { re: /^audio\/(webm|mp4|ogg|mpeg|aac|x-m4a|wav)$/, max: 3000000 },
+  video: { re: /^video\/(mp4|quicktime|webm|3gpp)$/, max: 36000000 }
+};
+var ACADEMY_EVIDENCE_MAX = 3000000;
+
+function _academySheet(name, header) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(header);
+    sh.getRange('1:1').setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function _academyEventsSheet() {
+  return _academySheet(ACADEMY_EVENTS_SHEET, ['id', 'staffId', 'staffName', 'type', 'lessonId', 'score', 'max', 'decision', 'detail', 'clientTime', 'serverTime', 'by']);
+}
+function _academyContentSheet() {
+  return _academySheet(ACADEMY_CONTENT_SHEET, ['id', 'version', 'status', 'data', 'reviewer', 'note', 'savedAt', 'savedBy']);
+}
+function _academyMediaSheet() {
+  return _academySheet(ACADEMY_MEDIA_SHEET, ['mediaId', 'kind', 'mime', 'fileId', 'alt', 'bytes', 'createdAt', 'scope', 'staffId']);
+}
+function _academyStr(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').slice(0, max || 200); }
+function _academyJson(s, fallback) { try { return s ? JSON.parse(s) : fallback; } catch (e) { return fallback; } }
+function _academyIso(v) { return v instanceof Date ? v.toISOString() : String(v || ''); }
+
+function academyInfo() {
+  return { ok: true, academy: { v: 1 } };
+}
+
+function academyRoster() {
+  try {
+    return { ok: true, roster: getStaff().map(function (s) { return { id: String(s.id), name: String(s.name), role: String(s.role || '') }; }) };
+  } catch (err) { return _fail('academyRoster', err); }
+}
+
+function _academyInventory() {
+  try {
+    return getInventory().map(function (i) { return { label: String(i.label), category: String(i.category), status: String(i.status || 'available'), notes: _academyStr(i.notes, 120) }; });
+  } catch (err) { _logError('_academyInventory', err); return []; }
+}
+
+function _academySettings() {
+  return _academyJson(PropertiesService.getScriptProperties().getProperty(ACADEMY_SETTINGS_PROP), {}) || {};
+}
+
+// Progress events from phones. Idempotent by event id, so a phone that
+// retries after weak signal never creates duplicates.
+function academySync(p, isOwner) {
+  var lock = LockService.getScriptLock();
+  try {
+    var evs = p && p.events;
+    if (!Array.isArray(evs) || !evs.length) return { ok: true, accepted: [] };
+    if (evs.length > 100) return { ok: false, error: 'Too many events in one request' };
+    lock.waitLock(15000);
+    var sh = _academyEventsSheet();
+    var last = sh.getLastRow();
+    var existing = {};
+    if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(function (r) { existing[String(r[0])] = true; });
+    var rows = [], accepted = [], now = new Date().toISOString();
+    evs.forEach(function (e) {
+      if (!e || typeof e.id !== 'string' || !/^ev-[\w-]{4,60}$/.test(e.id)) return;
+      var allowed = ACADEMY_STAFF_EVENT_TYPES.indexOf(e.type) !== -1 || (isOwner && ACADEMY_OWNER_EVENT_TYPES.indexOf(e.type) !== -1);
+      if (!allowed) return;
+      if (typeof e.staffId !== 'string' || !e.staffId || e.staffId.length > 80) return;
+      if (existing[e.id]) { accepted.push(e.id); return; }
+      var detail = '';
+      try { detail = JSON.stringify(e.detail || {}); } catch (je) { detail = '{}'; }
+      if (detail.length > 5000) return;
+      var score = Number(e.score), max = Number(e.max);
+      rows.push([e.id, _academyStr(e.staffId, 80), _academyStr(e.staffName, 80), e.type, _academyStr(e.lessonId, 20),
+        isNaN(score) ? '' : score, isNaN(max) ? '' : max, _academyStr(e.decision || (e.detail && e.detail.decision), 20), detail,
+        _academyStr(e.t, 40), now, isOwner ? 'owner' : 'staff']);
+      existing[e.id] = true;
+      accepted.push(e.id);
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    return { ok: true, accepted: accepted };
+  } catch (err) {
+    return _fail('academySync', err);
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function _academyEvents(staffId, limit) {
+  var sh = _academyEventsSheet();
+  var data = sh.getDataRange().getValues();
+  var out = [];
+  for (var i = data.length - 1; i >= 1 && out.length < (limit || 3000); i--) {
+    var r = data[i];
+    if (staffId && String(r[1]) !== String(staffId)) continue;
+    out.push({ id: String(r[0]), staffId: String(r[1]), staffName: String(r[2]), type: String(r[3]), lessonId: String(r[4] || ''),
+      score: r[5] === '' ? undefined : Number(r[5]), max: r[6] === '' ? undefined : Number(r[6]), decision: String(r[7] || ''),
+      detail: _academyJson(r[8], {}), t: _academyIso(r[9]) || _academyIso(r[10]), synced: true });
+  }
+  return out.reverse();
+}
+
+function _academyContentRows() {
+  var sh = _academyContentSheet();
+  var data = sh.getDataRange().getValues();
+  return data.slice(1).map(function (r) {
+    return { id: String(r[0]), version: Number(r[1]) || 0, status: String(r[2]), dataStr: String(r[3] || ''), reviewer: _academyJson(r[4], null),
+      note: String(r[5] || ''), savedAt: _academyIso(r[6]) };
+  }).filter(function (r) { return r.id; });
+}
+
+// forStaff: what trainees may see — the newest version if it is published;
+// while an edit is in progress (draft / awaiting review), the last
+// published version keeps showing; revision/archived hides it.
+function _academyContentMap(forStaff) {
+  var byId = {};
+  _academyContentRows().forEach(function (r) { (byId[r.id] = byId[r.id] || []).push(r); });
+  var out = {};
+  Object.keys(byId).forEach(function (id) {
+    var rows = byId[id].sort(function (a, b) { return a.version - b.version; });
+    var latest = rows[rows.length - 1], pick = latest;
+    if (forStaff) {
+      if (latest.status === 'published') pick = latest;
+      else if (['draft', 'awaiting_owner', 'awaiting_safety', 'approved'].indexOf(latest.status) !== -1) {
+        pick = null;
+        for (var i = rows.length - 1; i >= 0; i--) { if (rows[i].status === 'published') { pick = rows[i]; break; } }
+      } else pick = null;
+      if (!pick) return;
+    }
+    out[id] = { id: id, version: pick.version, status: pick.status, data: _academyJson(pick.dataStr, null), reviewer: pick.reviewer, savedAt: pick.savedAt };
+  });
+  return out;
+}
+
+function _academyVersions() {
+  var out = {};
+  _academyContentRows().forEach(function (r) {
+    (out[r.id] = out[r.id] || []).push({ version: r.version, status: r.status, savedAt: r.savedAt, note: r.note, reviewer: r.reviewer, hasData: !!r.dataStr });
+  });
+  return out;
+}
+
+function _academyIsSafety(id, data) {
+  if (ACADEMY_SAFETY_LESSONS.indexOf(id) !== -1) return true;
+  return !!(data && data.safety);
+}
+
+function academyState(p) {
+  try {
+    var staffId = _academyStr(p && p.staffId, 80);
+    var settings = _academySettings();
+    var pub = { trial: settings.trial || {}, trainees: {} };
+    if (staffId && settings.trainees && settings.trainees[staffId]) pub.trainees[staffId] = settings.trainees[staffId];
+    if (!pub.trial.termsApproved) pub.trial = { termsApproved: false, lengthDays: pub.trial.lengthDays || 14, trainingMinutesPerDay: pub.trial.trainingMinutesPerDay };
+    return { ok: true, events: staffId ? _academyEvents(staffId, 3000) : [], content: _academyContentMap(true), settings: pub, inventory: _academyInventory() };
+  } catch (err) { return _fail('academyState', err); }
+}
+
+function _academyTrialSales(settings) {
+  var out = {};
+  try {
+    var trainees = (settings && settings.trainees) || {};
+    var len = (settings && settings.trial && Number(settings.trial.lengthDays)) || 14;
+    var ids = Object.keys(trainees).filter(function (k) { return trainees[k] && trainees[k].start; });
+    if (!ids.length) return out;
+    var sh = _sheet();
+    var data = sh.getDataRange().getValues();
+    var col = {}; FIELDS.forEach(function (f, i) { col[f] = i; });
+    ids.forEach(function (id) {
+      var start = _parseLocalDateInput(trainees[id].start);
+      if (!start) return;
+      var end = new Date(start.getTime()); end.setDate(end.getDate() + len);
+      var count = 0, total = 0;
+      for (var i = 1; i < data.length; i++) {
+        var r = data[i];
+        if (String(r[col.staffId]) !== String(id)) continue;
+        var st = String(r[col.status] || 'pending');
+        if (st === 'pending') continue;
+        var when = new Date(r[col.datetime]);
+        if (isNaN(when.getTime()) || when < start || when >= end) continue;
+        count++; total += Number(r[col.total]) || 0;
+      }
+      out[id] = { count: count, total: Math.round(total * 100) / 100 };
+    });
+  } catch (err) { _logError('_academyTrialSales', err); }
+  return out;
+}
+
+function academyOverview() {
+  try {
+    var settings = _academySettings();
+    return { ok: true, events: _academyEvents(null, 5000), content: _academyContentMap(false), versions: _academyVersions(), settings: settings,
+      roster: getStaff().map(function (s) { return { id: String(s.id), name: String(s.name), role: String(s.role || ''), commissionPct: s.commissionPct }; }),
+      sales: _academyTrialSales(settings), inventory: _academyInventory() };
+  } catch (err) { return _fail('academyOverview', err); }
+}
+
+function academySaveContent(p) {
+  var lock = LockService.getScriptLock();
+  try {
+    var id = String((p && p.id) || '');
+    if (!/^(L\d{2}|C-[A-Z0-9]{4,16}|V-[A-Z0-9]{4,16}|EQ-[a-z]{2,12})$/.test(id)) return { ok: false, error: 'Unknown item' };
+    var status = String(p.status || '');
+    if (ACADEMY_STATUSES.indexOf(status) === -1) return { ok: false, error: 'Unknown status' };
+    lock.waitLock(15000);
+    var rows = _academyContentRows().filter(function (r) { return r.id === id; }).sort(function (a, b) { return a.version - b.version; });
+    var latest = rows.length ? rows[rows.length - 1] : null;
+    var dataStr;
+    if (p.statusOnly || p.data === undefined || p.data === null) dataStr = latest ? latest.dataStr : '';
+    else { try { dataStr = JSON.stringify(p.data); } catch (je) { return { ok: false, error: 'Invalid content' }; } }
+    if (dataStr.length > 45000) return { ok: false, error: 'This lesson is too long to save. Split it into two lessons.' };
+    var data = _academyJson(dataStr, null);
+    var reviewer = p.reviewer && typeof p.reviewer === 'object' ? { name: _academyStr(p.reviewer.name, 80), qualification: _academyStr(p.reviewer.qualification, 120), date: _academyStr(p.reviewer.date, 20) } : (latest ? latest.reviewer : null);
+    var builtInLatestStatus = latest ? latest.status : null;
+    if (status === 'published' && id.indexOf('EQ-') !== 0 && builtInLatestStatus !== 'approved' && builtInLatestStatus !== 'published') {
+      return { ok: false, error: 'Approve it first, then publish.' };
+    }
+    if ((status === 'approved' || status === 'published') && _academyIsSafety(id, data)) {
+      if (!reviewer || reviewer.name.trim().length < 2 || reviewer.qualification.trim().length < 2) {
+        return { ok: false, error: 'Safety-critical content needs a qualified reviewer\'s name and qualification before approval.' };
+      }
+    }
+    // A content edit to an already-approved safety lesson must go back through review.
+    if (!p.statusOnly && p.data && _academyIsSafety(id, data) && (status === 'approved' || status === 'published')) {
+      return { ok: false, error: 'Edited safety content must be reviewed again before approval.' };
+    }
+    var version = latest ? latest.version + 1 : 1;
+    var savedAt = new Date().toISOString();
+    _academyContentSheet().appendRow([id, version, status, dataStr, reviewer ? JSON.stringify(reviewer) : '', _academyStr(p.note, 200), savedAt, 'owner']);
+    var versions = _academyVersions()[id] || [];
+    return { ok: true, record: { id: id, version: version, status: status, data: data, reviewer: reviewer, savedAt: savedAt }, versions: versions };
+  } catch (err) {
+    return _fail('academySaveContent', err);
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+function academyRestore(p) {
+  try {
+    var id = String((p && p.id) || ''), v = Number(p && p.version);
+    var row = _academyContentRows().filter(function (r) { return r.id === id && r.version === v; })[0];
+    if (!row || !row.dataStr) return { ok: false, error: 'That version has no saved content' };
+    return academySaveContent({ id: id, status: 'draft', data: _academyJson(row.dataStr, null), note: 'Restored from version ' + v });
+  } catch (err) { return _fail('academyRestore', err); }
+}
+
+function academySaveSettings(p) {
+  try {
+    var s = p && p.settings;
+    if (!s || typeof s !== 'object') return { ok: false, error: 'No settings' };
+    var t = s.trial || {};
+    ['payRateXCD', 'paidHoursPerDay', 'commissionPct', 'budgetXCD', 'trainingMinutesPerDay'].forEach(function (k) {
+      if (t[k] !== null && t[k] !== undefined && t[k] !== '' && (isNaN(Number(t[k])) || Number(t[k]) < 0)) throw new Error('bad ' + k);
+    });
+    if (t.commissionPct != null && Number(t.commissionPct) > 100) return { ok: false, error: 'Commission must be 0–100%' };
+    if (t.termsApproved && (!t.payBasis || t.payRateXCD == null)) return { ok: false, error: 'Set the pay basis and rate before approving the terms.' };
+    var str = JSON.stringify({ trial: t, trainees: s.trainees || {} });
+    if (str.length > 40000) return { ok: false, error: 'Settings too large' };
+    PropertiesService.getScriptProperties().setProperty(ACADEMY_SETTINGS_PROP, str);
+    return { ok: true, settings: JSON.parse(str) };
+  } catch (err) {
+    if (err && /^bad /.test(err.message)) return { ok: false, error: 'Numbers must be zero or more.' };
+    return _fail('academySaveSettings', err);
+  }
+}
+
+// Training media is private in Drive (it may show staff faces) and is only
+// served through academyMedia() to someone holding a staff or owner token.
+function _academySaveMedia(kind, mime, data, alt, scope, staffId, maxLen) {
+  var rule = ACADEMY_MEDIA_RULES[kind];
+  if (!rule) return { ok: false, error: 'Unknown media type' };
+  mime = String(mime || '').split(';')[0].toLowerCase();
+  if (!rule.re.test(mime)) return { ok: false, error: 'That file type is not supported here.' };
+  data = String(data || '');
+  if (!data) return { ok: false, error: 'The file was empty.' };
+  if (data.length > (maxLen || rule.max)) return { ok: false, error: kind === 'video' ? 'Video too large — keep it under 25 MB (about a minute).' : 'File too large.' };
+  var bytes = Utilities.base64Decode(data);
+  var ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp' }[mime] || 'bin';
+  var mediaId = 'M-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+  var folders = DriveApp.getFoldersByName(ACADEMY_MEDIA_FOLDER);
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(ACADEMY_MEDIA_FOLDER);
+  var file = folder.createFile(Utilities.newBlob(bytes, mime, mediaId + '.' + ext));
+  _academyMediaSheet().appendRow([mediaId, kind, mime, file.getId(), _academyStr(alt, 300), bytes.length, new Date().toISOString(), scope, _academyStr(staffId, 80)]);
+  return { ok: true, mediaId: mediaId };
+}
+function academyUploadMedia(p) {
+  try { return _academySaveMedia(String(p && p.kind), p && p.mime, p && p.data, p && p.alt, 'training', '', null); }
+  catch (err) { return _fail('academyUploadMedia', err); }
+}
+function academyUploadEvidence(p) {
+  try { return _academySaveMedia('image', p && p.mime, p && p.data, 'Practical check evidence', 'evidence', p && p.staffId, ACADEMY_EVIDENCE_MAX); }
+  catch (err) { return _fail('academyUploadEvidence', err); }
+}
+function academyMedia(p) {
+  try {
+    var id = String((p && p.mediaId) || '');
+    if (!/^M-[a-f0-9]{20}$/.test(id)) return { ok: false, error: 'Unknown media' };
+    var rows = _academyMediaSheet().getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === id) {
+        var blob = DriveApp.getFileById(String(rows[i][3])).getBlob();
+        return { ok: true, mime: String(rows[i][2]), data: Utilities.base64Encode(blob.getBytes()) };
+      }
+    }
+    return { ok: false, error: 'Unknown media' };
+  } catch (err) { return _fail('academyMedia', err); }
+}
+
+// Routes all academy POST actions. Returns null when the action isn't an
+// academy one, so doPost carries on as before.
+function _academyRoute(payload) {
+  var a = payload && payload.action;
+  if (typeof a !== 'string' || a.indexOf('academy') !== 0) return null;
+  var staffActions = ['academyRoster', 'academyState', 'academySync', 'academyMedia', 'academyUploadEvidence'];
+  var ownerActions = ['academyOverview', 'academySaveContent', 'academyRestore', 'academySaveSettings', 'academyUploadMedia'];
+  if (staffActions.indexOf(a) !== -1) {
+    if (!_dispatchAuthOk(payload)) return { ok: false, error: 'Unauthorized' };
+    var isOwner = payload.token === APP_TOKEN;
+    if (a === 'academyRoster') return academyRoster();
+    if (a === 'academyState') return academyState(payload);
+    if (a === 'academySync') return academySync(payload, isOwner);
+    if (a === 'academyMedia') return academyMedia(payload);
+    return academyUploadEvidence(payload);
+  }
+  if (ownerActions.indexOf(a) !== -1) {
+    if (!_authOk(payload)) return { ok: false, error: 'Unauthorized' };
+    if (a === 'academyOverview') return academyOverview();
+    if (a === 'academySaveContent') return academySaveContent(payload);
+    if (a === 'academyRestore') return academyRestore(payload);
+    if (a === 'academySaveSettings') return academySaveSettings(payload);
+    return academyUploadMedia(payload);
+  }
+  if (a === 'academyInfo') return academyInfo();
+  return { ok: false, error: 'Unknown academy action' };
 }
 
 // ── IDEMPOTENT BOOKING SAVE ──

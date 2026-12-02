@@ -10,6 +10,40 @@ Build started 2026-06-20. 55+ commits.
 
 ---
 
+## Staff Academy (visual training + 14-day trial) — BUILT 2026-12-02, awaiting owner approval to deploy
+
+Branch `academy/visual-training`. Nothing is live until merged to `main` + the backend is deployed. Public booking page (`index.html`) is not changed.
+
+**What it is:** `academy.html` — a phone-first training app for staff, and an owner console for Delroy. Linked from admin (🎓 Staff Academy tile), dispatch (header link) and the staff guide.
+- **25 visual lessons** (`academy-content.js`): main image, objective, numbered picture steps with captions, right-vs-wrong comparisons, safety notes, quiz, practical checklist, completion gate, supervisor check where required. Read-aloud on every step (or the owner's own recorded voice). Tap any picture to enlarge.
+- **Assessments:** picture questions, equipment ID, scenarios, put-in-order, right-vs-wrong, 3 customer role-plays. Explanation after every answer; attempts, first score, best score tracked. Pass mark 80% (`academy-config.js`).
+- **Practical sign-off:** supervisor records the check (all items ticked, can't be the trainee) → owner approves remotely → trainee is cleared for that duty alone. 8 safety clearances listed on the trainee's home screen.
+- **Gear library:** 13 searchable profiles with parts diagram, prep, inspection, damage, cleaning, storage, live stock from INVENTORY. Front/side/setup/damage photo slots stay empty until the owner takes real photos. Specs show "not verified" until the owner enters them from the label/manual.
+- **Walkthroughs:** 13, using real screens of dispatch / booking page / field app filled with demo guests, exact button highlighted (`academy-walkthroughs.js`, made by `tools/academy_shots.py` + `tools/academy_walks.py`).
+- **Training sandbox:** 11 tasks from start-of-shift to commission, demo data in the browser tab only — makes no backend calls (tested).
+- **Tools (real):** Cash Counter, End-of-shift report (opens WhatsApp to Delroy with the report written).
+- **Video centre:** 8 categories. Only owner uploads or owner-pasted manufacturer links — none built in. Tap-to-load, never autoplays, written summary required, captions optional.
+- **Owner console:** overview, per-trainee page (trial day, lessons, scores, practicals, sign-offs, mistakes log, improvement areas, trial sales from bookings credited to them), content approvals, version history + restore, Recording Studio (phone photo → mark up with circles/arrows/numbers → alt text required; voice notes; short clips; new lessons), equipment photos/specs, trial terms + EC$500 budget planner.
+- **Content statuses:** Draft · Awaiting owner review · Awaiting qualified safety review · Approved · Published · Revision required · Archived. Everything ships unpublished. Safety lessons (L04–L08, L15, L19, L20) can't be approved without a reviewer's name + qualification — enforced in Code.gs. Editing safety content forces re-review. While an edit is in review, trainees keep seeing the last published version.
+- **Low bandwidth/offline:** WebP photos at 480/960 px with srcset, lazy loading, SVG drawings, progress saved on the phone first and synced when signal returns, "Save lessons for offline", sw.js v14 precaches the academy.
+- **Images are labelled** on every picture: APR photo / Manufacturer product photo / Instructional illustration / Real app screen · demo data / Training sandbox / Owner photo. Only `hero.jpg` is a real business photo today.
+
+**Backend (Code.gs):** new section "STAFF ACADEMY" + routes. New sheets ACADEMY_EVENTS / ACADEMY_CONTENT / ACADEMY_MEDIA (auto-created), Drive folder "APR Academy Media" (private — served only through the token-gated `academyMedia` action), Script Property `academy_settings`. Staff token: own progress, published lessons, roster names, inventory labels — no prices/revenue. Admin token: everything else. Until deployed, the page detects it (`?action=academyInfo`) and runs in "saved on this phone" mode, and never posts academy actions to the old backend.
+
+**Tests:** `node tests/academy.test.js` (content, images, alt text, prices match booking page), `node tests/academy-backend.test.js` (43 checks, real Code.gs in a fake Apps Script), `python3 tests/academy_e2e.py` (57 checks in a phone browser against the real Code.gs: approvals, studio upload, quiz, practical, sign-off, offline sync, sandbox isolation).
+
+**To deploy (owner, laptop):**
+1. `git fetch origin && git checkout academy/visual-training`
+2. `clasp push` then `clasp deploy -i AKfycbzr1KHela518-pgQ3dJyvv77tm9z2JWo_TTovRNys6RwYNBIUfdyJKxGF_ETzNk9m47Ww` (always `-i`)
+3. `git checkout main && git merge academy/visual-training && git push origin main`
+4. Open admin → 🎓 Staff Academy → sign in with the admin PIN → Content: review lessons, approve/publish. Safety lessons need your qualified reviewer. Settings: set trial pay terms.
+
+**Gaps found (not fixed — need a decision):**
+- Field app: the delivery photo step doesn't save the photo; scan screen and header show hard-coded demo numbers (wind "ENE 12kt", "$1.0k XCD today"). Training tells staff to also send the delivery photo on WhatsApp.
+- Staff can't record payments, assign board codes to a booking, submit a shift report or see commission in the live apps. The academy teaches the current manual process (WhatsApp Delroy) and practises it in the sandbox; the Shift report tool covers the daily report.
+- rules.html says a 25% deposit; apr-config.js asks for 30%.
+- Wind limits taught (28 / 37 km/h) are the Code.gs settings — confirm with your safety reviewer.
+
 ## Google search data + $0 plan — DONE 2026-11-29
 
 Frontend-only (no Apps Script redeploy).
