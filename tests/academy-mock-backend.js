@@ -17,6 +17,10 @@ http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/__reset') { process.exit(0); }
+      // Each Apps Script request is a fresh run that re-reads the tokens, so
+      // a rotated admin token (after the CEO password is set) takes effect.
+      env.ctx.APP_TOKEN = env.ctx._getOrCreateToken('APR_APP_TOKEN');
+      env.ctx.STAFF_TOKEN = env.ctx._getOrCreateToken('APR_STAFF_TOKEN');
       const out = req.method === 'POST' ? env.ctx.doPost({ postData: { contents: body } }) : env.ctx.doGet({ parameter: Object.fromEntries(url.searchParams) });
       res.writeHead(200, cors); res.end(out.s);
     } catch (e) { res.writeHead(500, cors); res.end(JSON.stringify({ ok: false, error: String(e) })); }

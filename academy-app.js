@@ -416,7 +416,7 @@
 
   function shell(body, active) {
     const t = S.trainee;
-    const sub = S.role === 'owner' ? 'Owner console' : (t ? esc(t.name) + ' · Staff Academy' : 'Staff Academy');
+    const sub = S.role === 'owner' ? 'CEO console' : (t ? esc(t.name) + ' · Staff Academy' : 'Staff Academy');
     const nav = S.role === 'owner'
       ? [['o/overview', 'grid', 'Overview'], ['o/content', 'book', 'Content'], ['o/studio', 'camera', 'Studio'], ['o/signoffs', 'check', 'Sign-offs'], ['o/settings', 'gear', 'Settings']]
       : [['home', 'home', 'Home'], ['lessons', 'book', 'Lessons'], ['gear', 'board', 'Gear'], ['videos', 'video', 'Videos'], ['practice', 'tool', 'Practice']];
@@ -443,12 +443,20 @@
       <p class="muted small" style="margin:0">Training for the Aquatic Paradise team</p>
       <div class="roles" role="tablist">
         <button type="button" class="${S.loginRole === 'staff' ? 'on' : ''}" onclick="UI.setLoginRole('staff')">${ico('user', 20)}<br>Staff</button>
-        <button type="button" class="${S.loginRole === 'owner' ? 'on' : ''}" onclick="UI.setLoginRole('owner')">${ico('shield', 20)}<br>Owner</button>
+        <button type="button" class="${S.loginRole === 'owner' ? 'on' : ''}" onclick="UI.setLoginRole('owner')">${ico('shield', 20)}<br>CEO</button>
       </div>
-      <p class="small muted" style="margin:0">Enter your ${S.loginRole === 'owner' ? 'owner (admin)' : 'staff'} PIN</p>
+      ${S.loginRole === 'owner' ? `
+      <p class="small muted" style="margin:0">Enter your CEO password (or your 4-digit admin PIN if you haven't set the password yet)</p>
+      <form onsubmit="event.preventDefault(); UI.ceoSubmit()" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <input type="text" name="username" value="CEO" autocomplete="username" hidden/>
+        <input id="ceoPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="CEO password" maxlength="128" required style="padding:14px;border-radius:10px;border:1px solid #cfd8e3;font-size:1rem"/>
+        <button class="btn block" type="submit">Sign in</button>
+      </form>` : `
+      <p class="small muted" style="margin:0">Enter your staff PIN</p>
       <div class="dots" aria-label="${S.pin.length} of 4 digits entered">${[0, 1, 2, 3].map(i => `<i class="${i < S.pin.length ? 'f' : ''}"></i>`).join('')}</div>
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" onclick="UI.pin('${n}')">${n}</button>`).join('')}
         <button type="button" onclick="UI.pin('clr')" aria-label="Clear">CLR</button><button type="button" onclick="UI.pin('0')">0</button><button type="button" onclick="UI.pin('del')" aria-label="Delete">⌫</button></div>
+      `}
       ${store.d.lastLogin && Date.now() - store.d.lastLogin.at < OFFLINE_GRACE_MS && store.d.lastLogin.role === 'staff' ? `<button class="btn ghost block" style="margin-top:12px" type="button" onclick="UI.offline()">No signal? Continue offline</button>` : ''}
       <p class="small muted" style="margin-top:14px">Never share your PIN. Forgot it? <a href="https://wa.me/17844963447?text=${encodeURIComponent('Hi, I need my Academy PIN reset.')}" target="_blank" rel="noopener">Message Delroy</a></p>
     </div></div>`;
@@ -1282,6 +1290,7 @@
   const UI = window.UI = {
     toast,
     setLoginRole(r) { S.loginRole = r; S.pin = ''; viewSignIn(); },
+    ceoSubmit() { const el = document.getElementById('ceoPass'); S.pin = el ? el.value : ''; if (S.pin) checkPin(); },
     pin(d) { if (d === 'clr') S.pin = ''; else if (d === 'del') S.pin = S.pin.slice(0, -1); else if (S.pin.length < 4) S.pin += d; viewSignIn(); if (S.pin.length === 4) checkPin(); },
     offline() { S.role = 'staff'; S.token = null; route(); },
     signOut() { try { localStorage.removeItem(STAFF_SESSION_KEY); sessionStorage.removeItem(OWNER_KEY); } catch (e) {} S.role = null; S.token = null; location.hash = ''; route(); },

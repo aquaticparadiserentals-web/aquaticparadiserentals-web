@@ -10,6 +10,14 @@ Build started 2026-06-20. 55+ commits.
 
 ---
 
+## CEO console + CEO password — BUILT & PAGES LIVE 2026-12-02, backend needs laptop deploy
+
+- admin.html is now the **CEO Console** (same sections: Today, Get Paid, Bookings, Dispatch, Customers, Inventory, Safety, Team, Drivers, Feedback, Commission, Partners, Cash flow, Chats, Messages, Staff Academy, Settings, Rates). Login is a password field.
+- **CEO password** (Code.gs): salted + repeatedly hashed in Script Properties (`APR_CEO_PASS_SALT` / `APR_CEO_PASS_HASH`), min 10 chars with letters and numbers. Set from admin → Settings → CEO Password (needs the admin token). Setting it rotates `APR_APP_TOKEN`, signing out every admin session (incl. any opened with the public default PIN 1784). After that, the admin role signs in only with the password; the old admin PIN is refused and can't be changed. Wrong passwords share the admin lockout (5 wrong = 5 min).
+- Until the password is set (or until Code.gs is deployed), the old 4-digit admin PIN still works in the same box — no lockout risk. Public `ceoLoginInfo` (GET) tells the login screen which hint to show; an old backend answers GETs harmlessly.
+- Staff Academy: the owner button is now **CEO** and uses the same password. Staff keep their PIN pad. Dispatch/field app unchanged (staff PIN).
+- Tests: `node tests/ceo-login.test.js` (20), `python3 tests/ceo_e2e.py` (18, phone browser, set password → re-login → academy). Also checked against the current live Code.gs: PIN still signs in, setting a password explains the laptop update is needed.
+
 ## Staff Academy (visual training + 14-day trial) — BUILT 2026-12-02, awaiting owner approval to deploy
 
 Branch `academy/visual-training`. Nothing is live until merged to `main` + the backend is deployed. Public booking page (`index.html`) is not changed.

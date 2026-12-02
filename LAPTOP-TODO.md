@@ -2,10 +2,11 @@
 
 Do these on the PC, in order. Each one says how long it takes.
 
-## ⭐ DO THIS FIRST: Turn on the Staff Academy backend + Team busy switch (10 min)
-The Staff Academy pages are already live (put live 2026-12-02). The "Team busy"
-switch pages are live too. Both still need the Google backend updated. One update does both.
+## ⭐ DO THIS FIRST: Turn on the Staff Academy, CEO password + Team busy switch (10 min)
+The Staff Academy pages, the CEO login and the "Team busy" switch are already live
+(2026-12-02). All three still need the Google backend updated. One update does all three.
 Until you do this, the Academy only saves progress on each person's own phone,
+you can't set your CEO password (your old 4-digit admin PIN still signs you in),
 and the dispatch Chat "Turn Off" button won't work.
 
 ```
@@ -22,7 +23,11 @@ If clasp isn't set up: `npm install -g @google/clasp`, then `clasp login`
 (sign in as delroystapleton908@gmail.com). See OPERATIONS.md §6.
 
 Then, on the site:
-1. Admin → 🎓 Staff Academy → sign in with your admin PIN.
+0. **Set your CEO password first.** Open admin.html → sign in with your old admin PIN →
+   Settings → **CEO Password**: at least 10 characters, letters and numbers. Save it in a
+   password manager. You'll be signed out; sign in again with the new password.
+   From then on the old PIN (including the public default 1784) no longer opens admin.
+1. Admin → 🎓 Staff Academy → tap **CEO** → sign in with your CEO password.
 2. **Content:** review and publish lessons. Staff see nothing until you publish.
    Safety lessons (L04–L08, L15, L19, L20) need your qualified reviewer's name.
    Ask them to confirm the wind limits taught (28 / 37 km/h).

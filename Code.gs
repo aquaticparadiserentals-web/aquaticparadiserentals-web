@@ -274,6 +274,20 @@ function verifyPin(p) {
       return { ok: false, error: 'Too many wrong attempts — locked for 5 minutes.' };
     }
     if (!_rateLimitOk('pin')) return { ok: false, error: 'Too many attempts — please wait a minute.' };
+
+    // CEO password: once the owner has set one, the admin role signs in ONLY
+    // with it — the old 4-digit admin PIN stops working. Until then, the PIN
+    // path below still works so the owner can never be locked out mid-switch.
+    if (p.role === 'admin' && _ceoPasswordIsSet()) {
+      if (typeof p.pin !== 'string' || !p.pin || p.pin.length > CEO_PASSWORD_MAX) return { ok: false, error: 'Incorrect password' };
+      if (!_ceoPasswordMatches(p.pin)) {
+        _pinRecordFailure(p.role);
+        return { ok: false, error: 'Incorrect password' };
+      }
+      _pinClearFailures(p.role);
+      return { ok: true, token: APP_TOKEN, ceo: true };
+    }
+
     if (typeof p.pin !== 'string' || !/^\d{4}$/.test(p.pin)) return { ok: false, error: 'Incorrect PIN' };
 
     var storedHash = PropertiesService.getScriptProperties().getProperty(_pinPropKey(p.role));
@@ -290,6 +304,62 @@ function verifyPin(p) {
   }
 }
 
+// ── CEO PASSWORD ──
+// Replaces the 4-digit admin PIN for the owner's CEO section (admin.html +
+// the Staff Academy CEO console). Stored as a salted, repeatedly hashed value
+// in Script Properties — never the password itself. Wrong attempts share the
+// admin lockout above (5 wrong = locked 5 minutes).
+var CEO_PASSWORD_MIN = 10;
+var CEO_PASSWORD_MAX = 128;
+var CEO_HASH_ROUNDS = 300;
+
+function _hashCeoPassword(salt, password) {
+  var h = salt + '|' + password;
+  for (var i = 0; i < CEO_HASH_ROUNDS; i++) h = _hashPin(salt + h);
+  return h;
+}
+
+function _ceoPasswordIsSet() {
+  return !!PropertiesService.getScriptProperties().getProperty('APR_CEO_PASS_HASH');
+}
+
+function _ceoPasswordMatches(password) {
+  var props = PropertiesService.getScriptProperties();
+  var salt = props.getProperty('APR_CEO_PASS_SALT') || '';
+  var stored = props.getProperty('APR_CEO_PASS_HASH') || '';
+  if (!stored || !salt) return false;
+  var got = _hashCeoPassword(salt, String(password));
+  // Compare every character so the time taken doesn't hint at how close a guess was.
+  if (got.length !== stored.length) return false;
+  var diff = 0;
+  for (var i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ stored.charCodeAt(i);
+  return diff === 0;
+}
+
+// Caller has already proven they hold the admin token. Setting (or changing)
+// the CEO password also issues a NEW admin token, which signs out every open
+// admin session — including any opened earlier with the old public default
+// PIN. The owner then signs in again with the new password.
+function _setCeoPassword(password) {
+  if (typeof password !== 'string' || password.length < CEO_PASSWORD_MIN) return { ok: false, error: 'Password must be at least ' + CEO_PASSWORD_MIN + ' characters' };
+  if (password.length > CEO_PASSWORD_MAX) return { ok: false, error: 'Password is too long' };
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return { ok: false, error: 'Use letters and numbers' };
+  if (/^\s|\s$/.test(password)) return { ok: false, error: 'Password cannot start or end with a space' };
+  var props = PropertiesService.getScriptProperties();
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  props.setProperty('APR_CEO_PASS_SALT', salt);
+  props.setProperty('APR_CEO_PASS_HASH', _hashCeoPassword(salt, password));
+  props.setProperty('APR_APP_TOKEN', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''));
+  _pinClearFailures('admin');
+  return { ok: true, relogin: true };
+}
+
+// Public — tells the login screen whether to ask for the CEO password or the
+// old PIN. Reveals nothing but yes/no.
+function ceoLoginInfo() {
+  return { ok: true, passwordSet: _ceoPasswordIsSet(), minLength: CEO_PASSWORD_MIN };
+}
+
 // Changing a PIN requires already holding the token for that role — so this
 // only tightens access further, never loosens it.
 function changePin(p) {
@@ -297,6 +367,8 @@ function changePin(p) {
     if (!p || (p.role !== 'admin' && p.role !== 'staff')) return { ok: false, error: 'Invalid request' };
     var okAuth = (p.role === 'admin') ? _authOk(p) : _dispatchAuthOk(p);
     if (!okAuth) return { ok: false, error: 'Unauthorized' };
+    if (p.role === 'admin' && typeof p.newPassword === 'string') return _setCeoPassword(p.newPassword);
+    if (p.role === 'admin' && _ceoPasswordIsSet()) return { ok: false, error: 'Your CEO password is set, so the admin PIN is no longer used. Change the CEO password instead.' };
     if (typeof p.newPin !== 'string' || !/^\d{4}$/.test(p.newPin)) return { ok: false, error: 'PIN must be exactly 4 digits' };
 
     PropertiesService.getScriptProperties().setProperty(_pinPropKey(p.role), _hashPin(p.newPin));
@@ -3075,6 +3147,10 @@ function doGet(e) {
       }
       return _json(saveBooking(parsed));
     }
+    if (p.action === 'ceoLoginInfo') {
+      // Public, no token — only says whether a CEO password has been set.
+      return _json(ceoLoginInfo());
+    }
     if (p.action === 'academyInfo') {
       // Public, no data — lets the Staff Academy page know this backend
       // has the academy actions (see _academyRoute).
@@ -3169,7 +3245,7 @@ function doPost(e) {
 
     // Lockdown blocks everything except logging in and flipping the switch
     // itself — otherwise a locked-down owner could never unlock it again.
-    var LOCKDOWN_EXEMPT_ACTIONS = ['verifyPin', 'setLockdown', 'getLockdownStatus'];
+    var LOCKDOWN_EXEMPT_ACTIONS = ['verifyPin', 'ceoLoginInfo', 'setLockdown', 'getLockdownStatus'];
     if (_isLockedDown() && LOCKDOWN_EXEMPT_ACTIONS.indexOf(payload.action) === -1) {
       return _json({ ok: false, error: LOCKDOWN_MESSAGE });
     }
@@ -3232,6 +3308,10 @@ function doPost(e) {
     }
     if (payload.action === 'getLockdownStatus') {
       return _json(getLockdownStatus(payload));
+    }
+    if (payload.action === 'ceoLoginInfo') {
+      // Public, no token — only says whether a CEO password has been set.
+      return _json(ceoLoginInfo());
     }
     if (payload.action === 'verifyPin') {
       // Public, no token — this is the login step itself. Rate-limited
