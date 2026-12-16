@@ -16,9 +16,20 @@ ok(!st.SUP, 'older gear is unaffected (on)');
 let r = ctx.setServiceStatus({ key: 'RNT', off: false });
 ok(!r.ok && /how many/i.test(r.error), 'refused with 0 units: ' + r.error);
 
-// Water trampoline has no price yet.
+// An item without a price can't be switched on (price removed just for this check).
+const wtrPrice = ctx.PRICES.WTR; ctx.PRICES.WTR = {};
 r = ctx.setServiceStatus({ key: 'WTR', off: false });
 ok(!r.ok && /no price/i.test(r.error), 'refused without a price: ' + r.error);
+ctx.PRICES.WTR = wtrPrice;
+ok(ctx.PRICES.WTR['Full Day'] === 150, 'Water Trampoline is 150 a day');
+
+// Staff-only pricing note: in the Dispatch reply, never in the public status reply.
+const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).s);
+const pub = JSON.stringify(post({ action: 'getServiceStatus' }));
+ok(!/negotiat/i.test(pub), 'public reply has no negotiable note');
+const staff = post({ action: 'getDispatchBookings', token: ctx.STAFF_TOKEN });
+ok(staff.ok && staff.staffNotes.some(t => /locals/i.test(t)), 'staff see the locals note');
+ok(post({ action: 'getDispatchBookings', token: 'wrong' }).ok === false, 'no note without the staff login');
 
 // Count 3 roundnets, then switch on.
 ctx.setStock({ items: { RNT: { total: 3, repair: 0 } } });
@@ -47,6 +58,7 @@ if (typeof ctx._aiLiveNote === 'function') {
 
 // Bookings price-check by name.
 ok(ctx._expectedTotal('Roundnet x2', 'Full Day') === 30, 'Roundnet x2 full day = 30');
-ok(ctx._expectedTotal('Water Trampoline', 'Full Day') === null, 'Water Trampoline has no price yet');
+ok(ctx._expectedTotal('Water Trampoline x2', 'Full Day') === 300, 'Water Trampoline x2 full day = 300');
+ok(ctx._expectedTotal('Water Trampoline', '1 Hour') === null, 'Water Trampoline is not rented by the hour');
 ok(ctx._expectedTotal('Dry Bag', 'Full Day') === null, 'removed items are not priced');
 console.log(n + ' beach gear switch checks passed');

@@ -21,7 +21,7 @@ const APPROVED = {
   VBL: [null, 8, null, null, 15, 25, 60],
   CRH: [null, 10, null, null, 20, 35, 90],
   PKL: [null, 8, null, null, 15, 25, 60],
-  WTR: [null, null, null, null, null, null, null], // no price yet: cannot be switched on
+  WTR: [null, null, null, null, 150, null, null],
 };
 const PACKAGES = { 'Family Package': [285, 340, { SUP: 2, FLT: 1, SNK: 1 }], 'Paddle Board + Snorkel Duo': [195, 230, { SUP: 1, SNK: 2 }], 'Day Rental Combo': [150, 175, { SUP: 1, SNK: 1 }] };
 

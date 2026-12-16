@@ -115,6 +115,7 @@ header p{font-size:0.72rem;color:var(--muted);margin-top:2px}
     <p style="margin-top:6px"><a href="academy.html" style="color:#5fd0da;text-decoration:none;font-size:0.85rem;font-weight:600">🎓 Staff Academy — training →</a></p>
   </header>
   <div style="padding:14px">
+    <div class="svc-panel" id="staffNotes" hidden style="padding:12px 14px"><strong>Staff only · pricing</strong><ul id="staffNotesList" style="margin:6px 0 0 18px"></ul></div>
     <details class="svc-panel" id="svcPanel">
       <summary>🛠️ Equipment &amp; Services <span class="svc-count" id="svcCount">Loading…</span></summary>
       <div class="svc-body">
@@ -271,6 +272,14 @@ function stopDispatchPolling() {
   if (dispatchPollInterval) { clearInterval(dispatchPollInterval); dispatchPollInterval = null; }
 }
 
+// Notes only staff see (sent by the backend after the PIN login, never in this page's code).
+function renderStaffNotes(notes) {
+  const box = document.getElementById('staffNotes');
+  if (!box || !Array.isArray(notes) || !notes.length) return;
+  document.getElementById('staffNotesList').innerHTML = notes.map(n => '<li>' + escapeHtml(String(n)) + '</li>').join('');
+  box.hidden = false;
+}
+
 async function fetchDispatch() {
   try {
     const [bkRes, drvRes] = await Promise.all([
@@ -280,6 +289,7 @@ async function fetchDispatch() {
     const bkData = await bkRes.json();
     const drvData = await drvRes.json();
     bookings = (bkData && bkData.ok && Array.isArray(bkData.bookings)) ? bkData.bookings : [];
+    renderStaffNotes(bkData && bkData.staffNotes);
     drivers = (drvData && drvData.ok && Array.isArray(drvData.drivers)) ? drvData.drivers : [];
     render();
     ensureTracking();

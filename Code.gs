@@ -782,6 +782,12 @@ var SERVICE_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG', 'RNT', 'VB
 // the owner turns each one on; turning on is refused while it has no price or
 // no units counted. Stored as {on:true} once on (startsOff in index.html).
 var START_OFF_KEYS = ['RNT', 'VBL', 'CRH', 'PKL', 'WTR'];
+// Shown only to staff after their PIN login (Dispatch). Never sent to the public booking page,
+// which always shows the standard price. Owner's instruction, 16 Dec 2026.
+var STAFF_PRICE_NOTES = [
+  'Locals: prices can be negotiated.',
+  'The website always shows the standard price, and online bookings pay that price.'
+];
 var SERVICE_STATUS_PROP = 'service_status';
 var MAX_SERVICE_REASON_LEN = 120;
 
@@ -2062,7 +2068,7 @@ var PRICES = {
   VBL: { '1 Hour': 8, 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
   CRH: { '1 Hour': 10, 'Full Day': 20, 'Weekend (2 days)': 35, 'Week (7 days)': 90 },
   PKL: { '1 Hour': 8, 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
-  WTR: {} // no price yet: can't be switched on
+  WTR: { 'Full Day': 150 }
 };
 // Package prices must match index.html PACKAGES. "Combo for 2" (same gear as the Duo) was merged
 // into the Duo on 31 Oct 2026; it stays here only so older bookings still price-check.
@@ -3232,7 +3238,7 @@ function doGet(e) {
     }
     if (p.action === 'getDispatchBookings') {
       if (!_dispatchAuthOk(p)) return _json({ ok: false, error: 'Unauthorized' });
-      return _json({ ok: true, bookings: getDispatchBookings(parseInt(p.limit, 10) || 50) });
+      return _json({ ok: true, bookings: getDispatchBookings(parseInt(p.limit, 10) || 50), staffNotes: STAFF_PRICE_NOTES });
     }
     if (p.action === 'getFeedback') {
       if (!_authOk(p)) return _json({ ok: false, error: 'Unauthorized' });
@@ -3472,7 +3478,7 @@ function doPost(e) {
     }
     if (payload.action === 'getDispatchBookings') {
       if (!_dispatchAuthOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
-      return _json({ ok: true, bookings: getDispatchBookings(50) });
+      return _json({ ok: true, bookings: getDispatchBookings(50), staffNotes: STAFF_PRICE_NOTES });
     }
     if (payload.action === 'getBookings') {
       if (!_authOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
