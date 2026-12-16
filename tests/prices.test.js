@@ -16,6 +16,18 @@ const APPROVED = {
   // not on the approved list: kept at their old prices, by the owner's decision
   FLC: [null, 10, null, null, 20, 35, 90],
   BPG: [null, 8, null, null, 15, 25, 60],
+  // Dec 2026 beach gear (start switched off; draft prices the owner asked to build with)
+  RNT: [null, 8, null, null, 15, 25, 60],
+  VBL: [null, 8, null, null, 15, 25, 60],
+  CRH: [null, 10, null, null, 20, 35, 90],
+  PKL: [null, 8, null, null, 15, 25, 60],
+  BCH: [null, 5, null, null, 10, 18, 45],
+  UMB: [null, 8, null, null, 15, 25, 60],
+  DRY: [null, null, null, null, 10, 18, 40],
+  CLR: [null, null, null, null, 10, 18, 40],
+  WAG: [null, null, null, null, 15, 25, 60],
+  LTR: [null, 25, null, null, 80, 140, null],
+  WTR: [null, null, null, null, null, null, null], // no price yet: cannot be switched on
 };
 const PACKAGES = { 'Family Package': [285, 340, { SUP: 2, FLT: 1, SNK: 1 }], 'Paddle Board + Snorkel Duo': [195, 230, { SUP: 1, SNK: 2 }], 'Day Rental Combo': [150, 175, { SUP: 1, SNK: 1 }] };
 

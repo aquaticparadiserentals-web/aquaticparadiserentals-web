@@ -415,6 +415,17 @@ const SERVICES = [
   { key:'FLT',      name:'🛟 Floating Tubes' },
   { key:'FLC',      name:'🏊 Floating Lounge Chairs' },
   { key:'BPG',      name:'🏓 Beach Paddle Games' },
+  { key:'RNT', name:'Roundnet' },
+  { key:'VBL', name:'Volleyball Set' },
+  { key:'CRH', name:'Cornhole' },
+  { key:'PKL', name:'Pickleball Set' },
+  { key:'BCH', name:'Folding Beach Chair' },
+  { key:'UMB', name:'Beach Umbrella' },
+  { key:'DRY', name:'Dry Bag' },
+  { key:'CLR', name:'Cooler Bag' },
+  { key:'WAG', name:'Beach Wagon' },
+  { key:'LTR', name:'Land Trampoline' },
+  { key:'WTR', name:'Water Trampoline' },
 ];
 const SERVICE_REASONS = ['Boat under maintenance', 'Equipment under maintenance', 'Weather conditions', 'All booked out'];
 let serviceStatus = {};
@@ -431,12 +442,12 @@ async function fetchServiceStatus() {
 }
 
 function renderServices() {
-  const offCount = SERVICES.filter(s => serviceStatus[s.key]).length;
+  const offCount = SERVICES.filter(s => serviceStatus[s.key] && serviceStatus[s.key].off).length;
   const count = document.getElementById('svcCount');
   count.textContent = offCount ? `${offCount} not available` : 'All available';
   count.classList.toggle('warn', offCount > 0);
   document.getElementById('svcList').innerHTML = SERVICES.map(s => {
-    const st = serviceStatus[s.key];
+    const st = serviceStatus[s.key] && serviceStatus[s.key].off ? serviceStatus[s.key] : null;
     return `<div class="svc-row">
       <div class="svc-top">
         <div>

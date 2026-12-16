@@ -1546,7 +1546,28 @@ const GEAR = [
   { id:'FLT', icon:'', name:'Floating Tube', codes:'FL', price30:10, price60:15, price120:25, priceHD:30, priceFD:45, priceWE:80, priceWK:180 },
   { id:'FLC', icon:'', name:'Floating Lounge Chair', codes:'LC', price60:10, priceFD:20, priceWE:35, priceWK:90 },
   { id:'BPG', icon:'', name:'Beach Paddle Games', codes:'BG', price60:8, priceFD:15, priceWE:25, priceWK:60 },
+  // Beach gear added Dec 2026. startsOff: hidden from guests until the owner
+  // switches each one on (admin → Stock & Deals, or Dispatch). land: no life jacket.
+  // Prices must match PRICES in Code.gs and tests/prices.test.js.
+  { id:'RNT', icon:'', name:'Roundnet', codes:'RN', startsOff:true, land:true, price60:8, priceFD:15, priceWE:25, priceWK:60 },
+  { id:'VBL', icon:'', name:'Volleyball Set', codes:'VB', startsOff:true, land:true, price60:8, priceFD:15, priceWE:25, priceWK:60 },
+  { id:'CRH', icon:'', name:'Cornhole', codes:'CH', startsOff:true, land:true, price60:10, priceFD:20, priceWE:35, priceWK:90 },
+  { id:'PKL', icon:'', name:'Pickleball Set', codes:'PK', startsOff:true, land:true, price60:8, priceFD:15, priceWE:25, priceWK:60 },
+  { id:'BCH', icon:'', name:'Folding Beach Chair', codes:'BC', startsOff:true, land:true, price60:5, priceFD:10, priceWE:18, priceWK:45 },
+  { id:'UMB', icon:'', name:'Beach Umbrella', codes:'UM', startsOff:true, land:true, price60:8, priceFD:15, priceWE:25, priceWK:60 },
+  { id:'DRY', icon:'', name:'Dry Bag', codes:'DB', startsOff:true, land:true, priceFD:10, priceWE:18, priceWK:40 },
+  { id:'CLR', icon:'', name:'Cooler Bag', codes:'CB', startsOff:true, land:true, priceFD:10, priceWE:18, priceWK:40 },
+  { id:'WAG', icon:'', name:'Beach Wagon', codes:'BW', startsOff:true, land:true, priceFD:15, priceWE:25, priceWK:60 },
+  { id:'LTR', icon:'', name:'Land Trampoline', codes:'LT', startsOff:true, land:true, price60:25, priceFD:80, priceWE:140 },
+  // No price yet: the backend refuses to switch it on until it has one.
+  { id:'WTR', icon:'', name:'Water Trampoline', codes:'WT', startsOff:true },
 ];
+// "from XCD 8/hr", or per day for items not rented by the hour.
+const fromPrice = g => g.price60 ? 'XCD ' + g.price60 + '/hr' : g.priceFD ? 'XCD ' + g.priceFD + '/day' : '';
+// New items stay hidden until the owner has switched them on — also when the
+// backend can't be reached (the opposite of older items, which fail open).
+function notLaunched(g) { return !!g.startsOff && !(serviceStatus[g.id] && serviceStatus[g.id].on === true); }
+const forGuests = g => !g.isPackage && !notLaunched(g);
 
 const DURATIONS = [
   { label:'30 min',           mins:30,    key:'price30',  i18nKey:'dur_30min' },
@@ -1617,7 +1638,7 @@ function driveThumbUrl(url, size) {
 // rate-limited. Items without a bundled copy use the admin → Photos upload,
 // then the logo — never an emoji. New admin uploads for bundled items need the
 // file in img/gear/ replaced to show.
-const LOCAL_GEAR_PHOTOS = { SUP:1, KAY:1, KAY2:1, SNK:1, FLT:1, FLC:1, BPG:1 };
+const LOCAL_GEAR_PHOTOS = { SUP:1, KAY:1, KAY2:1, SNK:1, FLT:1, FLC:1, BPG:1, RNT:1, VBL:1 };
 // Full-size look at a piece of gear before renting it.
 function viewGear(id) {
   const g = GEAR.find(x => x.id === id);
@@ -1630,11 +1651,11 @@ function viewGear(id) {
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
     document.body.appendChild(dlg);
   }
-  const prices = ['XCD ' + g.price60 + ' / hour', 'XCD ' + g.priceFD + ' / day']
-    .concat(g.priceWE ? ['XCD ' + g.priceWE + ' / weekend'] : [], g.priceWK ? ['XCD ' + g.priceWK + ' / week'] : []).join(' · ');
+  const prices = [].concat(g.price60 ? ['XCD ' + g.price60 + ' / hour'] : [], g.priceFD ? ['XCD ' + g.priceFD + ' / day'] : [],
+    g.priceWE ? ['XCD ' + g.priceWE + ' / weekend'] : [], g.priceWK ? ['XCD ' + g.priceWK + ' / week'] : []).join(' · ');
   dlg.setAttribute('aria-label', g.name);
   dlg.innerHTML = `${gearPhotoTag(g, 'gv-img', 1600).replace(' loading="lazy"', '')}
-    <div class="gv-body"><h3>${g.name}</h3><p class="gv-prices">${prices}<br>Life jacket included.</p>
+    <div class="gv-body"><h3>${g.name}</h3><p class="gv-prices">${prices}${g.land ? '' : '<br>Life jacket included.'}</p>
     <div class="gv-actions"><button class="gv-add" type="button" onclick="document.getElementById('gearViewer').close();pickGear('${g.id}')">Add to my booking</button><button class="gv-close" type="button" onclick="document.getElementById('gearViewer').close()">Close</button></div></div>`;
   dlg.showModal();
 }
@@ -1940,8 +1961,8 @@ async function loadWeatherBanner() {
 function renderGear() {
   renderGearTiles();
   const soldOut = g => itemLeft(g.id) === 0;
-  const regularGear = GEAR.filter(g => !g.isPackage && !g.comingSoon && !isOff(g.id) && !soldOut(g));
-  const offGear = GEAR.filter(g => !g.isPackage && !g.comingSoon && (isOff(g.id) || soldOut(g)));
+  const regularGear = GEAR.filter(g => forGuests(g) && !g.comingSoon && !isOff(g.id) && !soldOut(g));
+  const offGear = GEAR.filter(g => forGuests(g) && !g.comingSoon && (isOff(g.id) || soldOut(g)));
   const stockBadge = g => {
     const left = itemLeft(g.id), deal = dealFor(g.id);
     let html = '';
@@ -1949,7 +1970,7 @@ function renderGear() {
     if (left !== null && left <= 3) html += `<div class="left-badge">Only ${left} left</div>`;
     return html;
   };
-  const comingSoonGear = GEAR.filter(g => !g.isPackage && g.comingSoon);
+  const comingSoonGear = GEAR.filter(g => forGuests(g) && g.comingSoon);
   const iconFor = g => `<div class="gear-photo-wrap">${gearPhotoTag(g, 'gear-photo', 800)}<button type="button" class="gear-zoom" onclick="event.stopPropagation();viewGear('${g.id}')" aria-label="See a larger photo of ${g.name}" title="See larger"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></button></div>`;
   document.getElementById('gearGrid').innerHTML = regularGear.map(g => {
     const qty = selectedGear[g.id] || 0;
@@ -1994,7 +2015,7 @@ function toggleGear(id) {
 }
 
 function changeQty(id, delta) {
-  if (delta > 0 && isOff(id)) return;
+  if (delta > 0 && (isOff(id) || notLaunched(GEAR.find(x => x.id === id) || {}))) return;
   if (delta > 0 && !GEAR.find(x => x.id === id)?.[selectedDuration.key]) { showToast('Not offered for ' + selectedDuration.label, 'warn'); return; }
   const cur = selectedGear[id] || 0;
   const left = itemLeft(id);
@@ -2771,7 +2792,7 @@ function renderRates() {
     if (wk && v === 0) return '–';
     return v > 0 ? 'XCD ' + v : '–';
   };
-  const regularGear = GEAR.filter(g => !g.isPackage);
+  const regularGear = GEAR.filter(forGuests);
   tbody.innerHTML = regularGear.map(g => g.comingSoon ? `
     <tr>
       <td>${gearPhotoTag(g, 'rate-thumb', 80)}${g.name}</td>
@@ -2826,20 +2847,23 @@ function switchTab(tab) {
 function renderGearTiles() {
   const el = document.getElementById('gearTiles');
   if (!el) return;
-  const list = GEAR.filter(g => !g.isPackage && !g.comingSoon);
+  const list = GEAR.filter(g => forGuests(g) && !g.comingSoon);
   el.innerHTML = list.map(g => {
     const off = isOff(g.id) || itemLeft(g.id) === 0;
-    return `<button type="button" class="gear-tile${off ? ' off' : ''}" ${off ? 'disabled' : ''} onclick="viewGear('${g.id}')" aria-label="See ${g.name}, from XCD ${g.price60} per hour">
+    return `<button type="button" class="gear-tile${off ? ' off' : ''}" ${off ? 'disabled' : ''} onclick="viewGear('${g.id}')" aria-label="See ${g.name}, from ${fromPrice(g)}">
       ${gearPhotoTag(g, 'gear-tile-photo', 400)}
-      <span class="gear-tile-text"><strong>${g.name}</strong><span>${off ? 'Not available right now' : 'from XCD ' + g.price60 + '/hr'}</span></span>
+      <span class="gear-tile-text"><strong>${g.name}</strong><span>${off ? 'Not available right now' : 'from ' + fromPrice(g)}</span></span>
       <span class="gear-tile-go" aria-hidden="true"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </button>`;
   }).join('');
   const qd = document.getElementById('qbDate'), fd = document.getElementById('datetime');
   if (qd && fd && !qd.value && fd.value) qd.value = fd.value;
   const qb = document.getElementById('qbGear');
-  if (qb && qb.options.length <= 1) {
-    list.forEach(g => qb.add(new Option(`${g.name} · from XCD ${g.price60}/hr`, g.id)));
+  if (qb) {
+    const keep = qb.value;
+    while (qb.options.length > 1) qb.remove(1);
+    list.forEach(g => qb.add(new Option(`${g.name} · from ${fromPrice(g)}`, g.id)));
+    if (list.some(g => g.id === keep)) qb.value = keep;
   }
 }
 
@@ -3029,8 +3053,8 @@ function renderChat() {
 // a real person. Answers stay on the guest's device (chatState.auto).
 const CHAT_FAQ = [
   { id:'prices', q:'How much does it cost?', keys:/\b(price|prices|cost|how much|rate|rates|xcd|usd|\$|cheap|expensive)\b/i,
-    a:() => 'Here are our rental prices (XCD):<br>' + GEAR.filter(g => !g.isPackage && !g.comingSoon).map(g =>
-      `<strong>${g.name}</strong>: ${g.price60}/hr · ${g.priceFD}/day${g.priceWE ? ' · ' + g.priceWE + '/weekend' : ''}${g.priceWK ? ' · ' + g.priceWK + '/week' : ''}`).join('<br>') +
+    a:() => 'Here are our rental prices (XCD):<br>' + GEAR.filter(g => forGuests(g) && !g.comingSoon).map(g =>
+      `<strong>${g.name}</strong>: ${g.price60 ? g.price60 + '/hr · ' : ''}${g.priceFD}/day${g.priceWE ? ' · ' + g.priceWE + '/weekend' : ''}${g.priceWK ? ' · ' + g.priceWK + '/week' : ''}`).join('<br>') +
       '<br>USD is about XCD ÷ 2.7. Life jackets are free with every rental.',
     action:{ label:'See all prices and packages', fn:"toggleHelp();switchTab('rates')" } },
   { id:'available', q:'Is gear available today?', keys:/\b(available|availability|today|tomorrow|free now|left|in stock|book (for|on))\b/i,
