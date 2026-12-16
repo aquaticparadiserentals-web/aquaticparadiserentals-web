@@ -97,7 +97,7 @@ var MAX_STAFF_PHOTO_BASE64_LEN = 4000000; // ~3MB decoded — headshots, not ID 
 var SITE_PHOTO_FOLDER_NAME = 'APR Site Photos';
 var MAX_SITE_PHOTO_BASE64_LEN = 6000000; // ~4.5MB decoded — hero/gear marketing photos
 var SITE_PHOTO_KEYS = ['hero', 'gear_SUP', 'gear_KAY', 'gear_KAY2', 'gear_SNK', 'gear_FLT', 'gear_FLC', 'gear_BPG',
-  'gear_RNT', 'gear_VBL', 'gear_CRH', 'gear_PKL', 'gear_BCH', 'gear_UMB', 'gear_DRY', 'gear_CLR', 'gear_WAG', 'gear_LTR', 'gear_WTR'];
+  'gear_RNT', 'gear_VBL', 'gear_CRH', 'gear_PKL', 'gear_WTR'];
 
 // ── FAIL-SAFE HELPERS ──
 
@@ -777,11 +777,11 @@ function getSitePhotos() {
 var TOURS_ENABLED = false;
 
 // CHAT isn't gear: 'off' = show guests "Team busy" in the chat (index.html / chat.html).
-var SERVICE_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG', 'RNT', 'VBL', 'CRH', 'PKL', 'BCH', 'UMB', 'DRY', 'CLR', 'WAG', 'LTR', 'WTR', 'DELIVERY', 'TOURS', 'CHAT'];
+var SERVICE_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG', 'RNT', 'VBL', 'CRH', 'PKL', 'WTR', 'DELIVERY', 'TOURS', 'CHAT'];
 // Beach gear added Dec 2026. These start OFF and stay hidden from guests until
 // the owner turns each one on; turning on is refused while it has no price or
 // no units counted. Stored as {on:true} once on (startsOff in index.html).
-var START_OFF_KEYS = ['RNT', 'VBL', 'CRH', 'PKL', 'BCH', 'UMB', 'DRY', 'CLR', 'WAG', 'LTR', 'WTR'];
+var START_OFF_KEYS = ['RNT', 'VBL', 'CRH', 'PKL', 'WTR'];
 var SERVICE_STATUS_PROP = 'service_status';
 var MAX_SERVICE_REASON_LEN = 120;
 
@@ -868,15 +868,13 @@ function setBankGuide(p) {
 // time can sell out of jackets before it sells out of gear.
 // Bookings only store gear as text ("Paddle Board x2, Snorkel Set x1" or a
 // package name), so quantities are parsed back out of that text.
-var STOCK_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG', 'RNT', 'VBL', 'CRH', 'PKL', 'BCH', 'UMB', 'DRY', 'CLR', 'WAG', 'LTR', 'WTR', 'LJ'];
+var STOCK_KEYS = ['SUP', 'KAY', 'KAY2', 'SNK', 'FLT', 'FLC', 'BPG', 'RNT', 'VBL', 'CRH', 'PKL', 'WTR', 'LJ'];
 var GEAR_LABELS = { SUP: 'Paddle Board', KAY: 'Kayak (Single)', KAY2: 'Kayak (Double)', SNK: 'Snorkel Set', FLT: 'Floating Tube', FLC: 'Floating Lounge Chair', LJ: 'Life Jackets', BPG: 'Beach Paddle Games',
-  RNT: 'Roundnet', VBL: 'Volleyball Set', CRH: 'Cornhole', PKL: 'Pickleball Set', BCH: 'Folding Beach Chair', UMB: 'Beach Umbrella',
-  DRY: 'Dry Bag', CLR: 'Cooler Bag', WAG: 'Beach Wagon', LTR: 'Land Trampoline', WTR: 'Water Trampoline' };
+  RNT: 'Roundnet', VBL: 'Volleyball Set', CRH: 'Cornhole', PKL: 'Pickleball Set', WTR: 'Water Trampoline' };
 var GEAR_BY_NAME = {
   'Paddle Board': 'SUP', 'Kayak (Single)': 'KAY', 'Kayak (Double)': 'KAY2', 'Snorkel Set': 'SNK',
   'Floating Tube': 'FLT', 'Floater/Board': 'FLT', 'Floating Lounge Chair': 'FLC', 'Beach Paddle Games': 'BPG',
-  'Roundnet': 'RNT', 'Volleyball Set': 'VBL', 'Cornhole': 'CRH', 'Pickleball Set': 'PKL', 'Folding Beach Chair': 'BCH',
-  'Beach Umbrella': 'UMB', 'Dry Bag': 'DRY', 'Cooler Bag': 'CLR', 'Beach Wagon': 'WAG', 'Land Trampoline': 'LTR', 'Water Trampoline': 'WTR'
+  'Roundnet': 'RNT', 'Volleyball Set': 'VBL', 'Cornhole': 'CRH', 'Pickleball Set': 'PKL', 'Water Trampoline': 'WTR'
 };
 // Matched by prefix — package names carry emoji. Must mirror PACKAGES in index.html.
 var PACKAGE_GEAR = [
@@ -943,8 +941,7 @@ var DEFAULT_STOCK = { SUP: { total: 8, repair: 0 }, KAY: { total: 4, repair: 0 }
   FLT: { total: 12, repair: 0 }, FLC: { total: 4, repair: 0 }, BPG: { total: 2, repair: 0 }, LJ: { total: 17, repair: 0 },
   // Dec 2026 beach gear: 0 until the owner counts them in Stock & Deals (they can't be switched on at 0).
   RNT: { total: 0, repair: 0 }, VBL: { total: 0, repair: 0 }, CRH: { total: 0, repair: 0 }, PKL: { total: 0, repair: 0 },
-  BCH: { total: 0, repair: 0 }, UMB: { total: 0, repair: 0 }, DRY: { total: 0, repair: 0 }, CLR: { total: 0, repair: 0 },
-  WAG: { total: 0, repair: 0 }, LTR: { total: 0, repair: 0 }, WTR: { total: 0, repair: 0 } };
+  WTR: { total: 0, repair: 0 } };
 function _stockConfig() {
   var saved = _readJsonProp(STOCK_PROP, {}), cfg = {};
   Object.keys(DEFAULT_STOCK).forEach(function (k) { cfg[k] = saved[k] || DEFAULT_STOCK[k]; });
@@ -2065,12 +2062,6 @@ var PRICES = {
   VBL: { '1 Hour': 8, 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
   CRH: { '1 Hour': 10, 'Full Day': 20, 'Weekend (2 days)': 35, 'Week (7 days)': 90 },
   PKL: { '1 Hour': 8, 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
-  BCH: { '1 Hour': 5, 'Full Day': 10, 'Weekend (2 days)': 18, 'Week (7 days)': 45 },
-  UMB: { '1 Hour': 8, 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
-  DRY: { 'Full Day': 10, 'Weekend (2 days)': 18, 'Week (7 days)': 40 },
-  CLR: { 'Full Day': 10, 'Weekend (2 days)': 18, 'Week (7 days)': 40 },
-  WAG: { 'Full Day': 15, 'Weekend (2 days)': 25, 'Week (7 days)': 60 },
-  LTR: { '1 Hour': 25, 'Full Day': 80, 'Weekend (2 days)': 140 },
   WTR: {} // no price yet: can't be switched on
 };
 // Package prices must match index.html PACKAGES. "Combo for 2" (same gear as the Duo) was merged
@@ -2078,17 +2069,11 @@ var PRICES = {
 var PACKAGE_PRICES = { 'Family Package': 285, 'Paddle Board + Snorkel Duo': 195, 'Combo for 2': 220, 'Day Rental Combo': 150, 'Premium Paddle': 270 };
 // Order matters: "paddle games" must win over "paddle board".
 var BOOK_GEAR_WORDS = [
-  [/\b(water\s*trampolines?)\b/i, 'WTR'],
-  [/\b(land\s*trampolines?|trampolines?)\b/i, 'LTR'],
+  [/\b((water\s*)?trampolines?)\b/i, 'WTR'],
   [/\b(round\s*net|roundnet|spikeball)\b/i, 'RNT'],
   [/\b(volley\s*balls?)\b/i, 'VBL'],
   [/\b(corn\s*hole)\b/i, 'CRH'],
   [/\b(pickle\s*balls?)\b/i, 'PKL'],
-  [/\b(beach\s*chairs?|folding\s*chairs?)\b/i, 'BCH'],
-  [/\b(umbrellas?)\b/i, 'UMB'],
-  [/\b(dry\s*bags?)\b/i, 'DRY'],
-  [/\b(cooler(\s*bags?)?)\b/i, 'CLR'],
-  [/\b(wagons?|beach\s*carts?)\b/i, 'WAG'],
   [/\b(paddle\s*games?|beach\s*paddles?|rackets?)\b/i, 'BPG'],
   [/\b(lounge|lounger|chairs?)\b/i, 'FLC'],
   [/\b(tubes?|floats?|floaters?|floating\s*tubes?)\b/i, 'FLT'],

@@ -5,9 +5,11 @@ const { makeEnv } = require('./gas-fake');
 const { ctx } = makeEnv();
 let n = 0; const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 
-const NEW = ['RNT', 'VBL', 'CRH', 'PKL', 'BCH', 'UMB', 'DRY', 'CLR', 'WAG', 'LTR', 'WTR'];
+const NEW = ['RNT', 'VBL', 'CRH', 'PKL', 'WTR'];
 let st = ctx.getServiceStatus();
 NEW.forEach(k => ok(st[k] && st[k].off && st[k].notLaunched, k + ' starts off and not launched'));
+// Removed by the owner on 16 Dec 2026: not items any more.
+['BCH', 'UMB', 'DRY', 'CLR', 'WAG', 'LTR'].forEach(k => ok(!st[k] && ctx.STOCK_KEYS.indexOf(k) === -1 && !ctx.GEAR_LABELS[k], k + ' removed'));
 ok(!st.SUP, 'older gear is unaffected (on)');
 
 // Turning on is refused while no units are counted.
@@ -45,5 +47,6 @@ if (typeof ctx._aiLiveNote === 'function') {
 
 // Bookings price-check by name.
 ok(ctx._expectedTotal('Roundnet x2', 'Full Day') === 30, 'Roundnet x2 full day = 30');
-ok(ctx._expectedTotal('Dry Bag', '1 Hour') === null, 'Dry Bag has no hourly price');
+ok(ctx._expectedTotal('Water Trampoline', 'Full Day') === null, 'Water Trampoline has no price yet');
+ok(ctx._expectedTotal('Dry Bag', 'Full Day') === null, 'removed items are not priced');
 console.log(n + ' beach gear switch checks passed');
