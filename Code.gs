@@ -379,24 +379,60 @@ function changePin(p) {
     if (p.role === 'admin' && _ceoPasswordIsSet()) return { ok: false, error: 'Your CEO password is set, so the admin PIN is no longer used. Change the CEO password instead.' };
     if (typeof p.newPin !== 'string' || !/^\d{4}$/.test(p.newPin)) return { ok: false, error: 'PIN must be exactly 4 digits' };
 
-    PropertiesService.getScriptProperties().setProperty(_pinPropKey(p.role), _hashPin(p.newPin));
-    return { ok: true };
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty(_pinPropKey(p.role), _hashPin(p.newPin));
+    // A new PIN also issues a new sign-in token for that role, so everyone
+    // signed in with the old PIN (or the old public default) is signed out.
+    // Staff: every staff phone and dispatch screen asks for the new PIN.
+    // Admin: this admin session ends too, and the owner signs in again.
+    props.setProperty(p.role === 'staff' ? 'APR_STAFF_TOKEN' : 'APR_APP_TOKEN', _newToken());
+    _pinClearFailures(p.role);
+    return { ok: true, relogin: p.role === 'admin', signedOut: p.role };
   } catch (err) {
     return _fail('changePin', err);
   }
 }
 
-// ── ONE-TIME SETUP: seeds the PIN hashes from the PINs that used to be
-// hardcoded client-side (admin: 1784, staff/dispatch: 5150), so nothing
-// breaks for existing users before they change them. Only sets a hash if
-// one isn't already there — safe to re-run, never clobbers a PIN someone
-// already changed.
-function seedDefaultPins() {
+function _newToken() {
+  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+}
+
+// A random 4-digit PIN, never an easy one (1111, 1234, 4321 …).
+function _randomPin() {
+  for (var i = 0; i < 50; i++) {
+    var n = parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % 10000;
+    var pin = ('000' + n).slice(-4);
+    if (/^(\d)\1{3}$/.test(pin) || '0123456789'.indexOf(pin) >= 0 || '9876543210'.indexOf(pin) >= 0) continue;
+    return pin;
+  }
+  return '7391';
+}
+
+// ── ONE-TIME SETUP / RESET: gives a role a PIN when it has none (first
+// install, or after the owner deleted APR_ADMIN_PIN_HASH / APR_STAFF_PIN_HASH
+// in Script Properties to reset a forgotten PIN). The PIN is RANDOM and shown
+// only to the person running this from the Apps Script editor (pop-up and
+// Executions log). No PIN is written in this code: the repo is public.
+// Never replaces a PIN that is already set. Tests pass their own PINs.
+function seedDefaultPins(adminPin, staffPin) {
   var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('APR_ADMIN_PIN_HASH')) props.setProperty('APR_ADMIN_PIN_HASH', _hashPin('1784'));
-  if (!props.getProperty('APR_STAFF_PIN_HASH')) props.setProperty('APR_STAFF_PIN_HASH', _hashPin('5150'));
-  Logger.log('seedDefaultPins: admin/staff PIN hashes seeded (only where not already set).');
-  try { SpreadsheetApp.getUi().alert('✅ Default PINs seeded (admin: 1784, staff: 5150). Change them from the app once logged in — the PIN is no longer stored anywhere in the code.'); } catch (uiErr) { /* expected outside Sheets UI */ }
+  var made = [];
+  if (!props.getProperty('APR_ADMIN_PIN_HASH')) {
+    var a = adminPin || _randomPin();
+    props.setProperty('APR_ADMIN_PIN_HASH', _hashPin(a));
+    props.setProperty('APR_APP_TOKEN', _newToken());
+    made.push('admin: ' + a);
+  }
+  if (!props.getProperty('APR_STAFF_PIN_HASH')) {
+    var s = staffPin || _randomPin();
+    props.setProperty('APR_STAFF_PIN_HASH', _hashPin(s));
+    props.setProperty('APR_STAFF_TOKEN', _newToken());
+    made.push('staff: ' + s);
+  }
+  var note = made.length ? 'New PINs (write them down now; they are not stored anywhere readable): ' + made.join(', ') : 'Both PINs were already set. Nothing changed.';
+  Logger.log('seedDefaultPins: ' + note);
+  try { SpreadsheetApp.getUi().alert(note); } catch (uiErr) { /* expected outside Sheets UI */ }
+  return made;
 }
 
 // Never let raw exception details (stack traces, sheet names, formulas) reach

@@ -59,7 +59,7 @@ def main():
             ctx, pg = H.new_page(br, net)
             pg.goto(f'http://127.0.0.1:{H.WEB}/field-app.html')
             pg.wait_for_selector('input[type=password]')
-            pg.fill('input[type=password]', '5150')
+            pg.fill('input[type=password]', '1357')
             pg.keyboard.press('Enter')
             pg.wait_for_selector('text=Sign in as', timeout=10000)
 
@@ -108,7 +108,7 @@ def main():
             actx, ap = H.new_page(br, net)
             ap.goto(f'http://127.0.0.1:{H.WEB}/admin.html')
             ap.wait_for_timeout(1200)
-            ap.fill('#ceoPass', '1784'); ap.click('.ceo-signin')
+            ap.fill('#ceoPass', '2468'); ap.click('.ceo-signin')
             ap.wait_for_selector('#appShell', state='visible', timeout=10000)
             ap.evaluate("switchATab('bookings')")
             ap.wait_for_selector('button:has-text("View Delivery Photo")', timeout=10000)

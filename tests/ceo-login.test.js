@@ -8,13 +8,13 @@ let n = 0; const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 // Fresh backend with the old default PINs seeded, as on the live script.
 const env = makeEnv();
 const { ctx, props } = env;
-ctx.seedDefaultPins();
+ctx.seedDefaultPins('2468', '1357');
 const ADMIN = ctx.APP_TOKEN;
 const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).s);
 
 // 1. Before a password is set: old PIN still works, info says not set.
 ok(post({ action: 'ceoLoginInfo' }).passwordSet === false, 'info: no password yet');
-ok(post({ action: 'verifyPin', role: 'admin', pin: '1784' }).ok === true, 'admin PIN works before password is set');
+ok(post({ action: 'verifyPin', role: 'admin', pin: '2468' }).ok === true, 'admin PIN works before password is set');
 
 // 2. Setting the password needs the admin token.
 ok(post({ action: 'changePin', role: 'admin', newPassword: 'Bequia2026sea' }).error === 'Unauthorized', 'no token: cannot set password');
@@ -44,13 +44,13 @@ const post2 = body => JSON.parse(ctx2.doPost({ postData: { contents: JSON.string
 ctx2.APP_TOKEN = ctx2._getOrCreateToken('APR_APP_TOKEN');
 
 // 5. Old PIN stops working; password works and returns the NEW token.
-ok(post2({ action: 'verifyPin', role: 'admin', pin: '1784' }).ok === false, 'old admin PIN no longer works');
+ok(post2({ action: 'verifyPin', role: 'admin', pin: '2468' }).ok === false, 'old admin PIN no longer works');
 const good = post2({ action: 'verifyPin', role: 'admin', pin: 'Bequia2026sea' });
 ok(good.ok && good.token === props.APR_APP_TOKEN && good.token !== oldToken, 'password signs in with the new token');
 ok(post2({ action: 'verifyPin', role: 'admin', pin: 'bequia2026sea' }).ok === false, 'password is case-sensitive');
 
 // 6. Staff PIN unaffected.
-ok(post2({ action: 'verifyPin', role: 'staff', pin: '5150' }).ok === true, 'staff PIN still works');
+ok(post2({ action: 'verifyPin', role: 'staff', pin: '1357' }).ok === true, 'staff PIN still works');
 
 // 7. Admin PIN change is refused once password is set; staff PIN change still allowed.
 ok(/no longer used/.test(post2({ action: 'changePin', role: 'admin', token: ctx2.APP_TOKEN, newPin: '4321' }).error), 'admin PIN change refused after password set');

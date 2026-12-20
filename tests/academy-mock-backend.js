@@ -1,10 +1,10 @@
 // Local stand-in for the live Apps Script URL, running the real Code.gs in
 // the in-memory fake. Used by the browser tests and screenshot scripts.
-//   node tests/academy-mock-backend.js 8790   (PINs: admin 1784, staff 5150)
+//   node tests/academy-mock-backend.js 8790   (test PINs: admin 2468, staff 1357)
 const http = require('http');
 const { makeEnv } = require('./gas-fake');
 const env = makeEnv();
-env.ctx.seedDefaultPins();
+env.ctx.seedDefaultPins('2468', '1357'); // test PINs (live PINs are random)
 env.ctx.addStaff({ name: 'Kevin Demo', role: 'Trainee — gear & guests', phone: '000', commissionPct: 10 });
 env.ctx.addStaff({ name: 'Shamar Demo', role: 'Ground operations lead', phone: '000', commissionPct: 15 });
 // SEED_BOOKING=1 adds one of today's bookings for the field-app test.

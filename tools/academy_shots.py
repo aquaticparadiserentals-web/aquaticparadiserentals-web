@@ -217,7 +217,7 @@ def main():
         page3 = ctx.new_page()
         page3.goto(f'http://127.0.0.1:{PORT}/field-app.html')
         page3.wait_for_timeout(1500)
-        page3.locator('input').first.fill('5150')
+        page3.locator('input').first.fill('1357')
         page3.get_by_text('SIGN IN', exact=False).first.click(); page3.wait_for_timeout(1000)
         page3.get_by_text('SIGN IN AS', exact=False).first.click(); page3.wait_for_timeout(1000)
         page3.get_by_text('Demo Guest (Ana)', exact=False).first.click(); page3.wait_for_timeout(900)

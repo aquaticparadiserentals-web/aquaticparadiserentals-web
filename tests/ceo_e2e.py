@@ -33,7 +33,7 @@ def main():
             print('Before the password is set')
             ok('CEO Login' in pg.inner_text('#pinGate'), 'login screen says CEO Login')
             ok('not set yet' in pg.inner_text('#ceoHint'), 'hint: use the old PIN until the password is set')
-            admin_login(pg, '1784')
+            admin_login(pg, '2468')
             ok(pg.is_visible('#appShell'), 'old admin PIN still opens the CEO console')
             ok('APR CEO Console' in pg.inner_text('header'), 'console is named CEO Console')
 
@@ -55,7 +55,7 @@ def main():
             ok(pg.inner_text('#ceoHint').strip() == 'Enter your CEO password', 'hint now asks for the password')
 
             print('After the password is set')
-            pg.fill('#ceoPass', '1784'); pg.click('.ceo-signin')
+            pg.fill('#ceoPass', '2468'); pg.click('.ceo-signin')
             pg.wait_for_selector('#pinError:has-text("Incorrect password")', timeout=5000)
             ok(not pg.is_visible('#appShell'), 'old admin PIN no longer works')
             ok(True, 'clear error shown')

@@ -28,7 +28,7 @@ Then, on the site:
 0. **Set your CEO password first.** Open admin.html → sign in with your old admin PIN →
    Settings → **CEO Password**: at least 10 characters, letters and numbers. Save it in a
    password manager. You'll be signed out; sign in again with the new password.
-   From then on the old PIN (including the public default 1784) no longer opens admin.
+   From then on the old PIN (including the old public default) no longer opens admin.
 1. Admin → 🎓 Staff Academy → tap **CEO** → sign in with your CEO password.
 2. **Content:** review and publish lessons. Staff see nothing until you publish.
    Safety lessons (L04–L08, L15, L19, L20) need your qualified reviewer's name.

@@ -988,7 +988,6 @@ const BACKEND = 'https://script.google.com/macros/s/AKfycbzr1KHela518-pgQ3dJyvv7
 // the PIN is verified server-side (verifyPinWithServer), and only ever lives
 // in memory for this tab's session — never localStorage, never in source.
 let APP_TOKEN = null;
-const DEFAULT_PIN = '1784';
 let pinBuffer = '';
 let attempts = 0;
 let currentUser = null;
@@ -1037,9 +1036,12 @@ async function sha256(str) {
 async function migrateLegacyAuth() {
   try {
     if (localStorage.getItem('apr_people')) return;
-    const legacyPin = localStorage.getItem('apr_pin') || DEFAULT_PIN;
-    const hash = await sha256(legacyPin);
-    if (!hash) return; // hashing failed — do not create a broken account
+    // Only an old per-browser PIN is carried over. No PIN is written in this
+    // page (the code is public); without one, the owner entry has no local
+    // hash and the server alone decides who gets in, as it always has.
+    const legacyPin = localStorage.getItem('apr_pin');
+    const hash = legacyPin ? await sha256(legacyPin) : null;
+    if (legacyPin && !hash) return; // hashing failed — do not create a broken account
     const people = [{ id:'owner', name:'Owner', pinHash: hash }];
     safeSetJSON('apr_people', people);
     localStorage.removeItem('apr_pin');
@@ -1257,10 +1259,12 @@ async function changePin() {
     msg.style.color=var_coral(); msg.textContent='Network error — PIN not changed'; return;
   }
   await setPersonPin(currentUser.id, currentUser.name, p1);
-  msg.style.color='#4ade80'; msg.textContent='PIN updated!';
   document.getElementById('newPin1').value='';
   document.getElementById('newPin2').value='';
-  setTimeout(()=>msg.textContent='',3000);
+  // The new PIN signs out every admin session, this one included.
+  msg.style.color='#4ade80'; msg.textContent='PIN updated. Signing you out: sign in again with your new PIN.';
+  addLog('Admin PIN changed');
+  setTimeout(() => { APP_TOKEN = null; lockApp(); loadCeoHint(); }, 2500);
 }
 
 // Sets the CEO password (replaces the admin PIN). The backend then issues a
@@ -1321,7 +1325,7 @@ async function changeStaffPin() {
     console.error('changeStaffPin server call failed:', err);
     msg.style.color=var_coral(); msg.textContent='Network error — PIN not changed'; return;
   }
-  msg.style.color='#4ade80'; msg.textContent='Staff PIN updated! Tell delivery staff the new PIN.';
+  msg.style.color='#4ade80'; msg.textContent='Staff PIN updated. Every staff phone and dispatch screen is now signed out: tell staff the new PIN.';
   document.getElementById('newStaffPin1').value='';
   document.getElementById('newStaffPin2').value='';
   setTimeout(()=>msg.textContent='',5000);

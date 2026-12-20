@@ -288,6 +288,8 @@ async function fetchDispatch() {
     ]);
     const bkData = await bkRes.json();
     const drvData = await drvRes.json();
+    // The staff PIN was changed: this sign-in no longer works. Back to the PIN screen.
+    if (bkData && /unauthor/i.test(bkData.error || '')) { signOutStaff(); return; }
     bookings = (bkData && bkData.ok && Array.isArray(bkData.bookings)) ? bkData.bookings : [];
     renderStaffNotes(bkData && bkData.staffNotes);
     drivers = (drvData && drvData.ok && Array.isArray(drvData.drivers)) ? drvData.drivers : [];

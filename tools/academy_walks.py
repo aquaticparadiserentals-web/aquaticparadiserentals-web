@@ -35,7 +35,7 @@ def capture_academy(shots):
             pg = ctx.new_page()
             pg.goto(f'http://127.0.0.1:{A.PORT}/academy.html')
             pg.wait_for_timeout(500)
-            for d in '5150':
+            for d in '1357':
                 pg.click(f'.pad button:text-is("{d}")')
             pg.wait_for_selector('.who button')
             pg.click('.who button:has-text("Kevin Demo")')
