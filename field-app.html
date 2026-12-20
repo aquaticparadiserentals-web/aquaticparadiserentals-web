@@ -22,6 +22,8 @@
   }
   * { -webkit-tap-highlight-color: transparent; }
   button { font-family: inherit; }
+  /* "waiting to send" badge sits above the bottom bar */
+  #aqpQueueBadge { bottom: calc(100px + env(safe-area-inset-bottom)) !important; left: 50% !important; transform: translateX(-50%); }
 </style>
 </head>
 <body>
@@ -29,6 +31,8 @@
 
   <script src="assets/vendor/react.production.min.js"></script>
   <script src="assets/vendor/react-dom.production.min.js"></script>
+  <!-- Saves made with no signal wait here and send when signal returns. -->
+  <script src="offline-queue.js"></script>
 
   <script>
 // theme.jsx — Aquatic Paradise field app
@@ -3068,13 +3072,14 @@ function ScreenWaiver({
     const dataUrl = out.toDataURL("image/png");
     setSaving(true);
     setSaveErr("");
-    apiCall({
+    apiSave({
       action: "saveFieldSignature",
       token: TOKEN,
       ref: j.ref,
       signatureBase64: dataUrl.slice(dataUrl.indexOf(",") + 1)
-    }).then(res => {
+    }, "sig:" + j.ref, 45000).then(res => {
       setSaving(false);
+      // Saved, or kept on the phone to send when signal returns.
       if (res && res.ok) go("deliver");
       else setSaveErr("Signature not saved: " + (res && res.error || "try again"));
     }).catch(() => {
@@ -3379,12 +3384,12 @@ function ScreenDeliver({
       setPhotoAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "America/St_Vincent" }));
       if (!j.ref || typeof apiCall !== "function") { setSaveState("failed"); return; }
       setSaveState("saving");
-      apiCall({ action: "saveDeliveryPhoto", token: TOKEN, ref: j.ref, photoBase64: dataUrl.split(",")[1], mimeType: "image/jpeg" })
-        .then(res => setSaveState(res && res.ok ? "saved" : "failed"))
+      apiSave({ action: "saveDeliveryPhoto", token: TOKEN, ref: j.ref, photoBase64: dataUrl.split(",")[1], mimeType: "image/jpeg" }, "photo:" + j.ref, 45000)
+        .then(res => setSaveState(res && res.ok ? (res.queued ? "queued" : "saved") : "failed"))
         .catch(() => setSaveState("failed"));
     }).catch(() => setSaveState("failed"));
   };
-  const saveLabel = saveState === "saved" ? "SAVED" : saveState === "saving" ? "SAVING\u2026" : saveState === "failed" ? "NOT SAVED \u00B7 SEND ON WHATSAPP" : "";
+  const saveLabel = saveState === "saved" ? "SAVED" : saveState === "queued" ? "ON PHONE · SENDS WITH SIGNAL" : saveState === "saving" ? "SAVING\u2026" : saveState === "failed" ? "NOT SAVED \u00B7 SEND ON WHATSAPP" : "";
   const guestMsg = "Hi " + String(j.guest || "").split(" ")[0] + " \u2014 your gear is set up at " + place + ". " + j.items.length + " items checked-in." + (endTime ? " Return by " + endTime + "." : "") + " Reply here if you need a hand. Enjoy the bay! \uD83C\uDFDD";
   const sendWhatsApp = () => {
     const num = String(j.whatsapp || "").replace(/\D/g, "");
@@ -4294,6 +4299,49 @@ function apiCall(payload) {
     return r.json();
   });
 }
+
+// ── Working with no signal ──
+// Saves (status, signature, delivery photo) go through the shared offline
+// queue: sent now if there's signal, otherwise kept on the phone and sent by
+// offline-queue.js when signal returns. The staff token doesn't expire, so a
+// save sent hours later is still accepted. Result { ok:true, queued:true }
+// means "kept on the phone".
+function apiSave(payload, key, timeoutMs) {
+  if (!window.AQPQueue) return apiCall(payload);
+  return window.AQPQueue.queueOrSend(APR_API, payload, {
+    dedupeKey: key,
+    timeoutMs: timeoutMs || 15000
+  });
+}
+// The sw.js answer when there's no signal at all.
+function isOffline(res) {
+  return !!res && res.ok === false && res.error === "Offline";
+}
+// Today's jobs are kept on the phone so the app opens and shows them with no
+// signal. Cleared on sign-out.
+var JOBS_KEY = "apr_field_jobs";
+function saveJobsCache(bookings) {
+  try {
+    localStorage.setItem(JOBS_KEY, JSON.stringify({ at: Date.now(), bookings: bookings }));
+  } catch (e) {}
+}
+function readJobsCache() {
+  try {
+    var c = JSON.parse(localStorage.getItem(JOBS_KEY) || "null");
+    return c && Array.isArray(c.bookings) ? c : null;
+  } catch (e) { return null; }
+}
+// Keep a status change made offline in the saved list, so reopening the app
+// shows it.
+function patchJobsCache(ref, status) {
+  var c = readJobsCache();
+  if (!c) return;
+  c.bookings.forEach(function (b) { if (nav(b.ref) === ref) b.status = status; });
+  try { localStorage.setItem(JOBS_KEY, JSON.stringify(c)); } catch (e) {}
+}
+function cacheAge(c) {
+  return new Date(c.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "America/St_Vincent" });
+}
 function nav(v) {
   v = (v == null ? "" : String(v)).trim();
   return !v || v === "N/A" ? "" : v;
@@ -4381,11 +4429,22 @@ function mapJob(b) {
     }
   };
 }
+// The staff sign-in is kept on the phone (not just this tab) so the app can
+// reopen with no signal. Sign out removes it and the saved jobs.
+var TOKEN_KEY = "apr_staff_token";
+function readToken() {
+  try { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+}
+function keepToken(tok) {
+  try { localStorage.setItem(TOKEN_KEY, tok); } catch (e) {}
+}
+function forgetToken() {
+  try { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+}
 function signOut() {
   TOKEN = null;
-  try {
-    sessionStorage.removeItem("apr_staff_token");
-  } catch (e) {}
+  forgetToken();
+  try { localStorage.removeItem(JOBS_KEY); } catch (e) {}
   location.reload();
 }
 function PhoneScreens(props) {
@@ -4524,16 +4583,20 @@ function FieldApp(props) {
       token: TOKEN
     }).then(function (res) {
       if (res && res.ok && Array.isArray(res.bookings)) {
+        saveJobsCache(res.bookings);
         var mapped = res.bookings.map(mapJob);
         window.APR_DATA.todayDispatches = mapped;
         setJobs(mapped);
         setMsg("");
       } else if (res && /unauthor/i.test(res.error || "")) {
         signOut();
-      } else setMsg("Couldn't load bookings.");
-    }).catch(function () {
-      setMsg("Offline — can't reach backend.");
-    });
+      } else if (isOffline(res)) offlineMsg();
+      else setMsg("Couldn't load bookings.");
+    }).catch(offlineMsg);
+  }
+  function offlineMsg() {
+    var c = readJobsCache();
+    setMsg(c ? "No signal · jobs as of " + cacheAge(c) : "No signal · can't load jobs");
   }
   window.aprSetStatus = function (back) { setStatus(back); };
   function setStatus(back) {
@@ -4553,12 +4616,12 @@ function FieldApp(props) {
       }
     }
     setJobs(arr.slice());
-    apiCall({
+    apiSave({
       action: "update_status",
       token: TOKEN,
       ref: upd.ref,
       status: back
-    }).then(function (res) {
+    }, "status:" + upd.ref).then(function (res) {
       setBusy(false);
       if (!res || !res.ok) {
         setActive(Object.assign({}, upd, {
@@ -4566,10 +4629,13 @@ function FieldApp(props) {
           status: STATUS_DISPLAY[prev]
         }));
         setMsg("Not saved: " + (res && res.error || "retry"));
-      } else setMsg("Saved ✓");
+      } else {
+        patchJobsCache(upd.ref, back);
+        setMsg(res.queued ? "Saved on phone · sends when signal returns" : "Saved ✓");
+      }
     }).catch(function () {
       setBusy(false);
-      setMsg("Offline — not saved.");
+      setMsg("Not saved · try again");
     });
   }
   var showStatus = activeJob && ["job", "scan", "waiver", "deliver"].indexOf(screen) >= 0;
@@ -4733,26 +4799,37 @@ function StaffGate() {
       token: TOKEN
     }).then(function (res) {
       if (res && res.ok && Array.isArray(res.bookings)) {
+        saveJobsCache(res.bookings);
         var mapped = res.bookings.map(mapJob);
         window.APR_DATA.todayDispatches = mapped;
         setJobs0(mapped);
         setAuthed(true);
+      } else if (isOffline(res)) {
+        openOffline();
       } else {
-        try {
-          sessionStorage.removeItem("apr_staff_token");
-        } catch (e) {}
+        forgetToken();
         TOKEN = null;
         setErr("Session expired — enter your PIN.");
         setBusy(false);
       }
-    }).catch(function () {
-      setErr("Can't reach backend — check connection.");
+    }).catch(openOffline);
+  }
+  // No signal: open with the jobs saved on this phone, if there are any.
+  function openOffline() {
+    var c = readJobsCache();
+    if (c) {
+      var mapped = c.bookings.map(mapJob);
+      window.APR_DATA.todayDispatches = mapped;
+      setJobs0(mapped);
+      setAuthed(true);
+    } else {
+      setErr("No signal. Sign in once with signal to use the app offline.");
       setBusy(false);
-    });
+    }
   }
   uAppE(function () {
     try {
-      var s = sessionStorage.getItem("apr_staff_token");
+      var s = readToken();
       if (s) {
         TOKEN = s;
         loadThenAuth();
@@ -4774,9 +4851,7 @@ function StaffGate() {
     }).then(function (res) {
       if (res && res.ok && res.token) {
         TOKEN = res.token;
-        try {
-          sessionStorage.setItem("apr_staff_token", TOKEN);
-        } catch (e) {}
+        keepToken(TOKEN);
         loadThenAuth();
       } else {
         setBusy(false);

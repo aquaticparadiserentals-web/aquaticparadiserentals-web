@@ -214,7 +214,7 @@
     document.body.appendChild(el);
     onPendingChange(n => {
       if (n > 0) {
-        el.textContent = '⏳ ' + n + ' pending sync';
+        el.textContent = '⏳ ' + n + ' waiting to send';
         el.style.display = 'block';
       } else {
         el.style.display = 'none';
