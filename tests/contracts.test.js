@@ -32,7 +32,7 @@ let r = post(book()); const R1 = 'APR-B1';
 ok(r.ok && r.signed && r.agreementUrl.includes('/agreement.html#d=APR-B1'), 'signed booking saved with a private copy link');
 ok(status(R1) === 'pending', 'a new booking is only pending');
 ok(mails.some(m => m.to === 'guest@example.com' && /Request Received/.test(m.subject) && m.body.includes('agreement.html#d=')), 'guest email says request received and carries the agreement link');
-ok(!mails.some(m => /cash on the beach/i.test(m.body)), 'email no longer offers cash while the policy says bank transfer');
+ok(mails.some(m => /bank transfer/.test(m.body) && /in cash \(XCD or USD\)/.test(m.body) && !/by card/.test(m.body)), 'email offers the same ways to pay as the policy: cash or bank transfer');
 ok(/tick every box/.test(post(book({ agreement: sign({ acks: Object.assign({}, acks, { risks: false }) }) })).error), 'every acknowledgment is needed');
 ok(/signature/i.test(post(book({ signatureBase64: '' })).error), 'missing signature refused by the server');
 ok(/legal name/.test(post(book({ agreement: sign({ name: '' }) })).error), 'missing legal name refused');
