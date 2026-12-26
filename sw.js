@@ -1,7 +1,7 @@
 // APR Service Worker v14.0
 // Everything is network-first, so upgrades need no version bump to reach phones.
 // Bumping CACHE only clears out old offline copies.
-const CACHE = 'apr-v15';
+const CACHE = 'apr-v16';
 const ASSETS = [
   // Field app: opens with no signal (staff use it at the beach).
   './field-app.html',
@@ -20,6 +20,11 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './offline-queue.js',
+  './signature-pad.js',
+  './agreement-data.js',
+  './agreement-ui.js',
+  './apr-ops.js',
+  './rules.html',
   './index.html',
   './chat.html',
   './dispatch.html',
@@ -112,6 +117,7 @@ function drainOfflineQueueFromSW() {
           getAllReq.onerror = () => rej(getAllReq.error);
         });
         for (const item of items) {
+          if (item.refused) continue; // the page shows these to staff
           try {
             const res = await fetch(item.url, {
               method: 'POST',

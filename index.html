@@ -64,7 +64,7 @@
     }
   ],
   "currenciesAccepted": "XCD, USD",
-  "paymentAccepted": "Cash, Bank transfer",
+  "paymentAccepted": "Bank transfer",
   "availableLanguage": [
     "English",
     "French",
@@ -325,6 +325,27 @@ a:not([class]):not([style]){color:var(--teal)}
 .sig-clear-btn:hover{background:var(--light)}
 .sig-mode-link{font-size:0.75rem;color:var(--teal);font-weight:500;text-decoration:none;cursor:pointer}
 
+/* ── AGREEMENT STEP ── */
+.waiver-box .form-group label{color:var(--ink);font-size:1rem;font-weight:700}
+.waiver-box #legalName{min-height:48px;font-size:1rem}
+.agr-text{font-size:1rem;line-height:1.6;color:var(--ink);max-height:380px;padding:16px;white-space:normal}
+.agr-text h4{font-size:1rem;margin:16px 0 4px;font-weight:700}
+.agr-text p{margin:0}
+.agr-summary{border:1px solid var(--line);border-radius:var(--radius);padding:4px 14px;margin-bottom:14px}
+.agr-summary div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.95rem;color:var(--ink)}
+.agr-summary div:last-child{border-bottom:0}
+.agr-summary span{color:var(--muted);flex:0 0 auto}
+.agr-summary b{font-weight:600;text-align:right}
+.agr-lang{font-size:.95rem;line-height:1.5;color:var(--ink);background:var(--light);border-left:4px solid var(--teal);padding:10px 12px;margin:0 0 12px}
+.agr-ack{display:flex;align-items:flex-start;gap:12px;min-height:48px;padding:10px 0;cursor:pointer;color:var(--ink);font-size:1rem;line-height:1.45}
+.agr-ack input{width:24px;height:24px;flex-shrink:0;accent-color:var(--teal);margin:0}
+.agr-h{font-size:1rem;font-weight:700;color:var(--ink);margin:18px 0 4px}
+.agr-help{font-size:.9rem;color:var(--muted);line-height:1.5;margin:0 0 10px}
+.agr-person{display:flex;gap:8px;margin-bottom:8px}
+.agr-person input,#agrPeople select{flex:1;width:100%;min-height:48px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:1rem;background:var(--card);color:var(--ink);min-width:0}
+.agr-btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.agr-after{font-size:.9rem;color:var(--muted);text-align:center;margin:8px 0}
+.agr-link{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:.95rem;color:var(--ink)}
 /* ── SUMMARY CARD ── */
 .summary-card{background:var(--navy);border-radius:var(--radius);padding:18px;margin-bottom:20px;color:#fff}
 .summary-row{display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:6px}
@@ -342,8 +363,8 @@ a:not([class]):not([style]){color:var(--teal)}
 .success-screen{display:none;text-align:center;padding:30px 20px}
 .success-screen.show{display:block}
 .success-icon{display:flex;justify-content:center;color:var(--emerald);margin-bottom:16px}
-.success-screen h2{font-size:1.25rem;font-weight:600;color:var(--ink);margin-bottom:10px}
-.success-screen p{color:var(--muted);font-size:0.9rem;line-height:1.6;margin-bottom:6px}
+.success-screen h2{font-size:1.4rem;font-weight:600;color:#fff;margin-bottom:10px}
+.success-screen>p{color:rgba(255,255,255,.88);font-size:1rem;line-height:1.6;margin-bottom:6px}
 .booking-ref{background:var(--navy);color:#fff;padding:10px 20px;border-radius:6px;font-size:1.05rem;font-weight:700;letter-spacing:0.1em;margin:16px auto;display:inline-block}
 
 /* ── RATES TABLE ── */
@@ -785,7 +806,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
     <div class="section-title" data-i18n="step4_title">5 · Photo ID (Recommended)</div>
     <div class="id-upload-box">
       <h3 data-i18n="id_upload_h3">Upload a Photo ID</h3>
-      <p class="id-upload-hint" data-i18n="id_upload_hint">Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person at pickup if you'd rather skip this step.</p>
+      <p class="id-upload-hint" data-i18n="id_upload_hint">Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person when we deliver if you'd rather skip this step.</p>
       <input type="file" id="idPhotoInput" aria-label="Photo ID" class="id-upload-input" accept="image/*" onchange="handleIdPhotoSelect(event)"/>
       <img id="idPhotoPreview" class="id-upload-preview" alt="ID preview"/>
       <div class="id-upload-status" id="idPhotoStatus"></div>
@@ -794,21 +815,15 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
     <div class="section-title" data-i18n="step5_title">6 · Safety Waiver</div>
     <div class="waiver-box">
       <h3 data-i18n="waiver_h3">Liability &amp; Safety Agreement</h3>
-      <div class="waiver-text">
-        <strong>RENTAL AGREEMENT &amp; LIABILITY WAIVER — AQUATIC PARADISE RENTALS</strong><br/><br/>
-        By submitting this booking, I acknowledge and agree to the following:<br/><br/>
-        1. <strong>ASSUMPTION OF RISK:</strong> I understand that water sports activities carry inherent risks including but not limited to drowning, injury from equipment, collision, and unpredictable sea conditions. I voluntarily assume all such risks.<br/><br/>
-        2. <strong>RELEASE OF LIABILITY:</strong> I, on behalf of myself and my party, release Aquatic Paradise Rentals, its owners, employees, and agents from any and all claims, demands, or causes of action arising from my participation in rental activities.<br/><br/>
-        3. <strong>EQUIPMENT RESPONSIBILITY:</strong> I agree to use all rental equipment responsibly and in accordance with staff instructions. I am financially responsible for any loss or damage to equipment beyond normal wear.<br/><br/>
-        4. <strong>SAFETY COMPLIANCE:</strong> I agree to wear provided safety equipment (life jacket/PFD) at all times when required by staff. I will follow all safety instructions given by APR team members.<br/><br/>
-        5. <strong>SWIMMING ABILITY:</strong> I confirm that all members of my party who will use water-based equipment are comfortable in open water and have disclosed any relevant medical conditions.<br/><br/>
-        6. <strong>PAYMENT &amp; CANCELLATION:</strong> Full payment is due at the start of rental. Cancellations within 2 hours of scheduled start time may be subject to a 50% charge. No refunds for early returns. If Aquatic Paradise Rentals cancels a booking due to unsafe weather or sea conditions, the guest may choose a free rebooking or a full refund of any amount paid.<br/><br/>
-        7. <strong>GOVERNING LAW:</strong> This agreement is governed by the laws of St. Vincent and the Grenadines.
+      <div id="agrSummary" class="agr-summary"></div>
+      <p class="agr-lang" id="agrLangNote" hidden></p>
+      <div class="waiver-text agr-text" id="agrText" tabindex="0" role="region" aria-label="Rental agreement"></div>
+      <div class="form-group">
+        <label for="legalName" data-i18n="agr_legal_name">Your full legal name *</label>
+        <input type="text" id="legalName" autocomplete="name" maxlength="120"/>
       </div>
-      <label class="waiver-check" id="waiverCheck">
-        <input type="checkbox" id="waiverAccepted" onchange="updateBookBtn()"/>
-        <span data-i18n="waiver_agree">I have read, understood, and agree to the Liability Waiver and Safety Agreement above. I confirm all information provided is accurate.</span>
-      </label>
+      <div id="agrPeople"></div>
+      <div id="agrAcks"></div>
       <div style="margin-top:14px" id="sigModeDrawn">
         <label style="display:block;font-size:0.78rem;font-weight:700;color:var(--ink);margin-bottom:6px"><span data-i18n="sig_below">Sign below</span> <span style="color:var(--coral)">*</span></label>
         <div class="sig-pad-wrap"><canvas id="waiverSigCanvas"></canvas></div>
@@ -844,8 +859,9 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
     <div class="notice-off" id="stockNotice" style="display:none"></div>
 
     <button class="btn-primary" id="btnBook" onclick="submitBooking()" disabled data-i18n="btn_confirm">
-      Confirm Booking
+      Submit Booking Request
     </button>
+    <p class="agr-after" data-i18n="agr_after">This sends a request. Your booking is confirmed only when our team replies.</p>
     <p class="book-missing" id="bookMissing" aria-live="polite"></p>
     <button class="btn-secondary" onclick="backToGear()" data-i18n="btn_change_gear">← Change Gear</button>
   </div>
@@ -858,7 +874,8 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
     <div class="booking-ref" id="bookingRef">APR-XXXXXX</div>
     <div id="depositBox" class="deposit-box" style="display:none"></div>
     <div id="bankGuideSuccess" class="bank-guide" hidden></div>
-    <p id="successNote" style="margin-top:16px;font-size:0.82rem;color:var(--muted)" data-i18n="success_note">Want to lock in your slot right away? Message us for bank-transfer deposit details — a deposit secures your booking.</p>
+    <div id="agrLinks" class="deposit-box" hidden></div>
+    <p id="successNote" style="margin-top:16px;font-size:.95rem;color:rgba(255,255,255,.88)" data-i18n="success_note">Want to lock in your slot right away? Message us for bank-transfer deposit details — a deposit secures your booking.</p>
     <button class="btn-primary" style="margin-top:20px;max-width:320px" onclick="newBooking()" data-i18n="btn_book_another">Book Another ↺</button>
     <a href="https://wa.me/17844963447" class="btn-secondary" style="display:block;max-width:320px;margin:8px auto;text-align:center;padding:13px;text-decoration:none;font-weight:700;border:2px solid var(--teal);border-radius:14px;color:var(--teal)" data-i18n="btn_whatsapp">
       Message Us on WhatsApp
@@ -1040,7 +1057,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
       <li>Stand-Up Paddle Boards (SUP) — beginner &amp; performance boards</li>
       <li>Full Snorkel Sets — mask, fins, tube</li>
       <li>Floaters / Body Boards</li>
-      <li>Life Jackets / PFDs — all sizes (mandatory for minors)</li>
+      <li>Life Jackets / PFDs — all sizes (everyone on the water wears one)</li>
     </ul>
   </div>
 
@@ -1117,6 +1134,9 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
 
 <script src="apr-config.js"></script>
 <script src="offline-queue.js"></script>
+<script src="signature-pad.js"></script>
+<script src="agreement-data.js"></script>
+<script src="agreement-ui.js"></script>
 <script src="chat-alerts.js"></script>
 <script src="chat-media.js"></script>
 <script src="chat-call.js"></script>
@@ -1144,7 +1164,7 @@ const TRANSLATIONS = {
     opt_select:'-- Select --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Friend / Word of mouth', opt_walked:'Beach / Walked past', opt_whatsapp:'WhatsApp', opt_other:'Other',
     label_notes:'Special Requests / Notes', ph_notes:'Anything we should know? Skill level, accessibility needs, etc.',
     step4_title:'5 · Photo ID (Recommended)', id_upload_h3:'Upload a Photo ID',
-    id_upload_hint:"Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person at pickup if you'd rather skip this step.",
+    id_upload_hint:"Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person when we deliver if you'd rather skip this step.",
     step5_title:'6 · Safety Waiver', waiver_h3:'Liability &amp; Safety Agreement',
     waiver_agree:'I have read, understood, and agree to the Liability Waiver and Safety Agreement above. I confirm all information provided is accurate.',
     sig_below:'Sign below', btn_clear:'Clear & sign again', sig_prefer_type:'Prefer to type your name instead? →',
@@ -1158,7 +1178,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Bad weather? You're covered.</strong> We check wind &amp; sea conditions daily. If it's unsafe at your rental time, you choose: free rebooking or a full refund of anything paid.",
     cancel_2:'<strong>Change of plans?</strong> Cancel free of charge up to 2 hours before your start time — just message us on WhatsApp.',
     cancel_3:'Cancellations within 2 hours of start may carry a 50% charge. No refunds for early returns.',
-    booking_total:'Booking Total', btn_confirm:'Confirm Booking', btn_change_gear:'← Change Gear',
+    booking_total:'Booking Total', btn_confirm:'Submit Booking Request', btn_change_gear:'← Change Gear',
     success_title:'Booking Received!',
     success_desc:'Your booking is <strong>pending</strong> — our team will confirm it on WhatsApp shortly. If you gave an email, a summary is on its way to your inbox.',
     success_note:'Want to lock in your slot right away? Message us for bank-transfer deposit details — a deposit secures your booking.',
@@ -1188,7 +1208,7 @@ const TRANSLATIONS = {
     opt_select:'-- Sélectionnez --', opt_instagram:'Instagram', opt_hotel:'Hôtel / Resort', opt_friend:'Ami / Bouche à oreille', opt_walked:'Plage / En passant', opt_whatsapp:'WhatsApp', opt_other:'Autre',
     label_notes:'Demandes spéciales / Remarques', ph_notes:"Quelque chose que nous devrions savoir ? Niveau, besoins d'accessibilité, etc.",
     step4_title:"5 · Pièce d'identité (recommandé)", id_upload_h3:"Téléchargez une pièce d'identité",
-    id_upload_hint:"Permis de conduire, passeport ou carte d'identité nationale. Cela nous aide à vérifier votre contrat de location — vous pouvez aussi présenter une pièce d'identité en personne au retrait si vous préférez ignorer cette étape.",
+    id_upload_hint:"Permis de conduire, passeport ou carte d'identité nationale. Cela nous aide à vérifier votre contrat de location — vous pouvez aussi présenter une pièce d'identité en personne à la livraison si vous préférez ignorer cette étape.",
     step5_title:'6 · Décharge de sécurité', waiver_h3:'Accord de responsabilité et de sécurité',
     waiver_agree:"J'ai lu, compris et j'accepte la décharge de responsabilité et l'accord de sécurité ci-dessus. Je confirme que toutes les informations fournies sont exactes.",
     sig_below:'Signez ci-dessous', btn_clear:'Effacer et resigner', sig_prefer_type:'Vous préférez taper votre nom ? →',
@@ -1202,7 +1222,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Mauvais temps ? Vous êtes couvert.</strong> Nous vérifions les conditions de vent et de mer chaque jour. Si c'est dangereux à l'heure de votre location, vous choisissez : une nouvelle réservation gratuite ou un remboursement complet de tout montant payé.",
     cancel_2:'<strong>Changement de plans ?</strong> Annulez gratuitement jusqu\'à 2 heures avant votre heure de début — envoyez-nous simplement un message WhatsApp.',
     cancel_3:'Les annulations dans les 2 heures précédant le début peuvent entraîner des frais de 50 %. Aucun remboursement pour les retours anticipés.',
-    booking_total:'Total de la réservation', btn_confirm:'Confirmer la réservation', btn_change_gear:'← Changer de matériel',
+    booking_total:'Total de la réservation', btn_confirm:'Envoyer la demande de réservation', btn_change_gear:'← Changer de matériel',
     success_title:'Réservation reçue !',
     success_desc:'Votre réservation est <strong>en attente</strong> — notre équipe la confirmera sous peu sur WhatsApp. Si vous avez fourni un email, un récapitulatif est en route vers votre boîte de réception.',
     success_note:'Vous voulez sécuriser votre créneau tout de suite ? Contactez-nous pour les coordonnées de virement bancaire — un acompte sécurise votre réservation.',
@@ -1232,7 +1252,7 @@ const TRANSLATIONS = {
     opt_select:'-- Välj --', opt_instagram:'Instagram', opt_hotel:'Hotell / Resort', opt_friend:'Vän / Muntligt', opt_walked:'Strand / Gick förbi', opt_whatsapp:'WhatsApp', opt_other:'Annat',
     label_notes:'Särskilda önskemål / Anteckningar', ph_notes:'Något vi bör veta? Erfarenhetsnivå, tillgänglighetsbehov, etc.',
     step4_title:'5 · Foto-ID (rekommenderas)', id_upload_h3:'Ladda upp ett foto-ID',
-    id_upload_hint:'Körkort, pass eller nationellt ID. Detta hjälper oss att verifiera ditt hyresavtal — du kan även visa ID personligen vid upphämtning om du hellre hoppar över detta steg.',
+    id_upload_hint:'Körkort, pass eller nationellt ID. Detta hjälper oss att verifiera ditt hyresavtal — du kan även visa ID personligen vid leveransen om du hellre hoppar över detta steg.',
     step5_title:'6 · Säkerhetsavtal', waiver_h3:'Ansvarsfriskrivning och säkerhetsavtal',
     waiver_agree:'Jag har läst, förstått och godkänner ansvarsfriskrivningen och säkerhetsavtalet ovan. Jag bekräftar att all lämnad information är korrekt.',
     sig_below:'Signera nedan', btn_clear:'Rensa och signera igen', sig_prefer_type:'Vill du hellre skriva ditt namn? →',
@@ -1246,7 +1266,7 @@ const TRANSLATIONS = {
     cancel_1:'<strong>Dåligt väder? Du är skyddad.</strong> Vi kontrollerar vind- och havsförhållanden dagligen. Om det är osäkert vid din hyrestid väljer du: gratis ombokning eller full återbetalning av allt du betalat.',
     cancel_2:'<strong>Ändrade planer?</strong> Avboka kostnadsfritt upp till 2 timmar före starttiden — skicka bara ett meddelande till oss på WhatsApp.',
     cancel_3:'Avbokningar inom 2 timmar från start kan medföra en avgift på 50 %. Ingen återbetalning för tidiga returer.',
-    booking_total:'Totalt för bokningen', btn_confirm:'Bekräfta bokning', btn_change_gear:'← Byt utrustning',
+    booking_total:'Totalt för bokningen', btn_confirm:'Skicka bokningsförfrågan', btn_change_gear:'← Byt utrustning',
     success_title:'Bokning mottagen!',
     success_desc:'Din bokning är <strong>väntande</strong> — vårt team bekräftar den snart via WhatsApp. Om du angav en e-postadress är en sammanfattning på väg till din inkorg.',
     success_note:'Vill du säkra din tid direkt? Meddela oss för uppgifter om banköverföring — en handpenning säkrar din bokning.',
@@ -1276,7 +1296,7 @@ const TRANSLATIONS = {
     opt_select:'-- Selecciona --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amigo / Boca a boca', opt_walked:'Playa / Pasando por ahí', opt_whatsapp:'WhatsApp', opt_other:'Otro',
     label_notes:'Solicitudes especiales / Notas', ph_notes:'¿Algo que debamos saber? Nivel de experiencia, necesidades de accesibilidad, etc.',
     step4_title:'5 · Identificación con foto (recomendado)', id_upload_h3:'Sube una identificación con foto',
-    id_upload_hint:'Licencia de conducir, pasaporte o identificación nacional. Esto nos ayuda a verificar tu contrato de alquiler — también puedes mostrar tu identificación en persona al recoger el equipo si prefieres omitir este paso.',
+    id_upload_hint:'Licencia de conducir, pasaporte o identificación nacional. Esto nos ayuda a verificar tu contrato de alquiler — también puedes mostrar tu identificación en persona cuando te entreguemos el equipo si prefieres omitir este paso.',
     step5_title:'6 · Exención de responsabilidad', waiver_h3:'Acuerdo de responsabilidad y seguridad',
     waiver_agree:'He leído, entendido y acepto la exención de responsabilidad y el acuerdo de seguridad anteriores. Confirmo que toda la información proporcionada es precisa.',
     sig_below:'Firma abajo', btn_clear:'Borrar y firmar de nuevo', sig_prefer_type:'¿Prefieres escribir tu nombre? →',
@@ -1290,7 +1310,7 @@ const TRANSLATIONS = {
     cancel_1:'<strong>¿Mal tiempo? Estás cubierto.</strong> Revisamos las condiciones del viento y el mar a diario. Si no es seguro a la hora de tu alquiler, puedes elegir: reprogramación gratuita o reembolso completo de lo pagado.',
     cancel_2:'<strong>¿Cambio de planes?</strong> Cancela sin cargo hasta 2 horas antes de tu hora de inicio — solo escríbenos por WhatsApp.',
     cancel_3:'Las cancelaciones dentro de las 2 horas previas al inicio pueden tener un cargo del 50%. No hay reembolsos por devoluciones anticipadas.',
-    booking_total:'Total de la reserva', btn_confirm:'Confirmar reserva', btn_change_gear:'← Cambiar equipo',
+    booking_total:'Total de la reserva', btn_confirm:'Enviar solicitud de reserva', btn_change_gear:'← Cambiar equipo',
     success_title:'¡Reserva recibida!',
     success_desc:'Tu reserva está <strong>pendiente</strong> — nuestro equipo la confirmará en breve por WhatsApp. Si diste un correo electrónico, un resumen está en camino a tu bandeja de entrada.',
     success_note:'¿Quieres asegurar tu horario de inmediato? Escríbenos para obtener los datos de transferencia bancaria — un depósito asegura tu reserva.',
@@ -1320,7 +1340,7 @@ const TRANSLATIONS = {
     opt_select:'-- Auswählen --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Freund / Mundpropaganda', opt_walked:'Strand / Vorbeigekommen', opt_whatsapp:'WhatsApp', opt_other:'Sonstiges',
     label_notes:'Besondere Wünsche / Anmerkungen', ph_notes:'Gibt es etwas, das wir wissen sollten? Erfahrungsstufe, Barrierefreiheit usw.',
     step4_title:'5 · Lichtbildausweis (empfohlen)', id_upload_h3:'Lade einen Lichtbildausweis hoch',
-    id_upload_hint:"Führerschein, Reisepass oder Personalausweis. Das hilft uns, deinen Mietvertrag zu überprüfen — du kannst deinen Ausweis bei der Abholung auch persönlich zeigen, wenn du diesen Schritt lieber überspringen möchtest.",
+    id_upload_hint:"Führerschein, Reisepass oder Personalausweis. Das hilft uns, deinen Mietvertrag zu überprüfen — du kannst deinen Ausweis bei der Lieferung auch persönlich zeigen, wenn du diesen Schritt lieber überspringen möchtest.",
     step5_title:'6 · Haftungsausschluss', waiver_h3:'Haftungs- und Sicherheitsvereinbarung',
     waiver_agree:'Ich habe die obige Haftungsfreistellung und Sicherheitsvereinbarung gelesen, verstanden und stimme ihr zu. Ich bestätige, dass alle angegebenen Informationen korrekt sind.',
     sig_below:'Unten unterschreiben', btn_clear:'Löschen und neu unterschreiben', sig_prefer_type:'Lieber deinen Namen eintippen? →',
@@ -1334,7 +1354,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Schlechtes Wetter? Du bist abgesichert.</strong> Wir prüfen täglich Wind- und Seebedingungen. Ist es zu deiner Mietzeit unsicher, kannst du wählen: kostenlose Umbuchung oder volle Rückerstattung aller gezahlten Beträge.",
     cancel_2:'<strong>Planänderung?</strong> Storniere kostenlos bis zu 2 Stunden vor deiner Startzeit — schreib uns einfach auf WhatsApp.',
     cancel_3:'Stornierungen innerhalb von 2 Stunden vor Beginn können mit 50 % berechnet werden. Keine Rückerstattung bei vorzeitiger Rückgabe.',
-    booking_total:'Gesamtbetrag der Buchung', btn_confirm:'Buchung bestätigen', btn_change_gear:'← Ausrüstung ändern',
+    booking_total:'Gesamtbetrag der Buchung', btn_confirm:'Buchungsanfrage senden', btn_change_gear:'← Ausrüstung ändern',
     success_title:'Buchung erhalten!',
     success_desc:'Deine Buchung ist <strong>ausstehend</strong> — unser Team bestätigt sie in Kürze per WhatsApp. Wenn du eine E-Mail angegeben hast, ist eine Zusammenfassung bereits auf dem Weg in dein Postfach.',
     success_note:'Möchtest du deinen Termin sofort sichern? Schreib uns für die Bankdaten — eine Anzahlung sichert deine Buchung.',
@@ -1364,7 +1384,7 @@ const TRANSLATIONS = {
     opt_select:'-- Seleziona --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amico / Passaparola', opt_walked:'Spiaggia / Di passaggio', opt_whatsapp:'WhatsApp', opt_other:'Altro',
     label_notes:'Richieste speciali / Note', ph_notes:"C'è qualcosa che dovremmo sapere? Livello di esperienza, esigenze di accessibilità, ecc.",
     step4_title:'5 · Documento con foto (consigliato)', id_upload_h3:'Carica un documento con foto',
-    id_upload_hint:"Patente di guida, passaporto o carta d'identità. Questo ci aiuta a verificare il tuo contratto di noleggio — puoi anche mostrare il documento di persona al ritiro se preferisci saltare questo passaggio.",
+    id_upload_hint:"Patente di guida, passaporto o carta d'identità. Questo ci aiuta a verificare il tuo contratto di noleggio — puoi anche mostrare il documento di persona alla consegna se preferisci saltare questo passaggio.",
     step5_title:'6 · Liberatoria di sicurezza', waiver_h3:'Accordo di responsabilità e sicurezza',
     waiver_agree:"Ho letto, compreso e accetto la liberatoria di responsabilità e l'accordo di sicurezza sopra riportati. Confermo che tutte le informazioni fornite sono accurate.",
     sig_below:'Firma qui sotto', btn_clear:'Cancella e firma di nuovo', sig_prefer_type:'Preferisci digitare il tuo nome? →',
@@ -1378,7 +1398,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Brutto tempo? Sei coperto.</strong> Controlliamo quotidianamente le condizioni del vento e del mare. Se non è sicuro all'orario del tuo noleggio, puoi scegliere: riprenotazione gratuita o rimborso completo di quanto pagato.",
     cancel_2:"<strong>Cambio di programma?</strong> Cancella gratuitamente fino a 2 ore prima dell'orario di inizio — scrivici semplicemente su WhatsApp.",
     cancel_3:"Le cancellazioni entro 2 ore dall'inizio possono comportare un addebito del 50%. Nessun rimborso per resi anticipati.",
-    booking_total:'Totale prenotazione', btn_confirm:'Conferma prenotazione', btn_change_gear:'← Cambia attrezzatura',
+    booking_total:'Totale prenotazione', btn_confirm:'Invia richiesta di prenotazione', btn_change_gear:'← Cambia attrezzatura',
     success_title:'Prenotazione ricevuta!',
     success_desc:"La tua prenotazione è <strong>in attesa</strong> — il nostro team la confermerà a breve su WhatsApp. Se hai fornito un'email, un riepilogo sta arrivando nella tua casella di posta.",
     success_note:'Vuoi bloccare subito il tuo orario? Scrivici per i dettagli del bonifico bancario — un deposito garantisce la tua prenotazione.',
@@ -1408,7 +1428,7 @@ const TRANSLATIONS = {
     opt_select:'-- Selecionar --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amigo / Boca a boca', opt_walked:'Praia / Passando por perto', opt_whatsapp:'WhatsApp', opt_other:'Outro',
     label_notes:'Pedidos especiais / Observações', ph_notes:'Algo que devêssemos saber? Nível de experiência, necessidades de acessibilidade, etc.',
     step4_title:'5 · Identidade com foto (recomendado)', id_upload_h3:'Envie um documento com foto',
-    id_upload_hint:"Carteira de motorista, passaporte ou identidade nacional. Isso nos ajuda a verificar seu contrato de aluguel — você também pode mostrar o documento pessoalmente na retirada, se preferir pular esta etapa.",
+    id_upload_hint:"Carteira de motorista, passaporte ou identidade nacional. Isso nos ajuda a verificar seu contrato de aluguel — você também pode mostrar o documento pessoalmente na entrega, se preferir pular esta etapa.",
     step5_title:'6 · Termo de responsabilidade', waiver_h3:'Acordo de responsabilidade e segurança',
     waiver_agree:'Li, entendi e concordo com o termo de responsabilidade e o acordo de segurança acima. Confirmo que todas as informações fornecidas são precisas.',
     sig_below:'Assine abaixo', btn_clear:'Limpar e assinar de novo', sig_prefer_type:'Prefere digitar seu nome? →',
@@ -1422,7 +1442,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Mau tempo? Você está coberto.</strong> Verificamos as condições de vento e mar diariamente. Se não for seguro no horário do seu aluguel, você escolhe: remarcação gratuita ou reembolso total do valor pago.",
     cancel_2:'<strong>Mudança de planos?</strong> Cancele gratuitamente até 2 horas antes do horário de início — apenas nos mande uma mensagem no WhatsApp.',
     cancel_3:'Cancelamentos dentro de 2 horas do início podem gerar uma cobrança de 50%. Sem reembolso para devoluções antecipadas.',
-    booking_total:'Total da reserva', btn_confirm:'Confirmar reserva', btn_change_gear:'← Alterar equipamento',
+    booking_total:'Total da reserva', btn_confirm:'Enviar pedido de reserva', btn_change_gear:'← Alterar equipamento',
     success_title:'Reserva recebida!',
     success_desc:'Sua reserva está <strong>pendente</strong> — nossa equipe irá confirmá-la em breve pelo WhatsApp. Se você informou um e-mail, um resumo está a caminho da sua caixa de entrada.',
     success_note:'Quer garantir seu horário imediatamente? Fale conosco para os dados de transferência bancária — um depósito garante sua reserva.',
@@ -1452,7 +1472,7 @@ const TRANSLATIONS = {
     opt_select:'-- Selecteer --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Vriend / Mond-tot-mondreclame', opt_walked:'Strand / Voorbijgelopen', opt_whatsapp:'WhatsApp', opt_other:'Anders',
     label_notes:'Speciale verzoeken / Opmerkingen', ph_notes:'Iets wat we moeten weten? Ervaringsniveau, toegankelijkheidsbehoeften, enz.',
     step4_title:'5 · Foto-ID (aanbevolen)', id_upload_h3:'Upload een foto-ID',
-    id_upload_hint:"Rijbewijs, paspoort of identiteitskaart. Dit helpt ons je huurovereenkomst te verifiëren — je kunt je ID ook persoonlijk tonen bij het ophalen als je deze stap liever overslaat.",
+    id_upload_hint:"Rijbewijs, paspoort of identiteitskaart. Dit helpt ons je huurovereenkomst te verifiëren — je kunt je ID ook persoonlijk tonen bij de levering als je deze stap liever overslaat.",
     step5_title:'6 · Vrijwaringsverklaring', waiver_h3:'Aansprakelijkheids- en veiligheidsovereenkomst',
     waiver_agree:'Ik heb de bovenstaande vrijwaringsverklaring en veiligheidsovereenkomst gelezen, begrepen en ga ermee akkoord. Ik bevestig dat alle verstrekte informatie juist is.',
     sig_below:'Onderteken hieronder', btn_clear:'Wissen en opnieuw tekenen', sig_prefer_type:'Liever je naam typen? →',
@@ -1466,7 +1486,7 @@ const TRANSLATIONS = {
     cancel_1:"<strong>Slecht weer? Je bent gedekt.</strong> We controleren dagelijks de wind- en zeecondities. Als het onveilig is tijdens je huurtijd, kies je: gratis omboeken of volledige terugbetaling van het betaalde bedrag.",
     cancel_2:'<strong>Plannen veranderd?</strong> Annuleer gratis tot 2 uur voor je starttijd — stuur ons gewoon een bericht op WhatsApp.',
     cancel_3:'Annuleringen binnen 2 uur voor aanvang kunnen een toeslag van 50% met zich meebrengen. Geen terugbetaling bij vroegtijdige teruggave.',
-    booking_total:'Totaalbedrag boeking', btn_confirm:'Boeking bevestigen', btn_change_gear:'← Uitrusting wijzigen',
+    booking_total:'Totaalbedrag boeking', btn_confirm:'Boekingsaanvraag versturen', btn_change_gear:'← Uitrusting wijzigen',
     success_title:'Boeking ontvangen!',
     success_desc:'Je boeking staat <strong>in afwachting</strong> — ons team bevestigt deze binnenkort via WhatsApp. Als je een e-mailadres hebt opgegeven, is er een overzicht onderweg naar je inbox.',
     success_note:'Wil je je tijdstip direct vastleggen? Stuur ons een bericht voor de bankgegevens — een aanbetaling legt je boeking vast.',
@@ -1484,6 +1504,8 @@ const TRANSLATIONS = {
     pay_ref_note:'Betaal je via bankoverschrijving? Stuur ons je boekingsreferentie (APR-…) samen met de betaling zodat we deze kunnen matchen.',
   },
 };
+
+AprAgree.addTranslations(TRANSLATIONS);
 
 function t(key, fallback) {
   const lang = localStorage.getItem('apr_lang') || 'en';
@@ -1503,6 +1525,7 @@ function applyLanguage(lang) {
   });
   renderDurations();
   document.documentElement.lang = lang;
+  loadAgreement();
 }
 
 function setLanguage(lang) {
@@ -1813,7 +1836,7 @@ function renderPerks() {
   const notice = document.getElementById('deliveryNotice');
   if (notice) {
     notice.style.display = isOff('DELIVERY') ? 'block' : 'none';
-    notice.innerHTML = isOff('DELIVERY') ? `Beach delivery: ${offReason('DELIVERY')}. You can still book — we'll confirm pickup details on WhatsApp.` : '';
+    notice.innerHTML = isOff('DELIVERY') ? `Beach delivery: ${offReason('DELIVERY')}. You can still book — we'll agree the handover details on WhatsApp.` : '';
   }
 }
 
@@ -2169,6 +2192,7 @@ function goToDetails() {
   document.getElementById('step-gear').style.display='none';
   document.getElementById('step-details').style.display='block';
   updateSummaryCard2();
+  renderAgreementStep();
   renderStockNotice();
   updateBookBtn();
   scrollToStep('step-details');
@@ -2339,7 +2363,7 @@ function newBooking() {
   document.getElementById('successScreen').classList.remove('show');
   document.getElementById('step-gear').style.display='block';
   document.getElementById('step-details').style.display='none';
-  document.getElementById('waiverAccepted').checked=false;
+  agreeForm = null; document.getElementById('legalName').value=''; document.getElementById('agrLinks').hidden = true;
   document.getElementById('waiverSignature').value='';
   if (waiverSigPad) waiverSigPad.clear();
   sigMode = 'drawn';
@@ -2350,104 +2374,39 @@ function newBooking() {
   window.scrollTo(0,0);
 }
 
-// ── SIGNATURE PAD (reusable — mount into any canvas to capture a drawn
-// signature as a base64 PNG on demand. Built generically so a future
-// agreement/addendum can reuse it without rewriting canvas logic; the waiver
-// below is just the first caller.) ──
-// Minimum cumulative stroke length (CSS px) before a mark counts as a real
-// signature rather than a stray tap/jiggle — this is the legal waiver
-// acceptance, so a near-invisible dot must not satisfy it.
-var SIGNATURE_MIN_INK_PX = 24;
-
-function mountSignaturePad(canvas, opts) {
-  const onChange = (opts && opts.onChange) || function(){};
-  const ctx = canvas.getContext('2d');
-  let drawing = false, hasInk = false, inkLength = 0, last = null;
-
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    // Hidden (details step / typed mode is display:none): sizing now would make
-    // a 1x1 canvas that can't show strokes and saves a blank PNG. Wait until shown.
-    if (!rect.width || !rect.height) return;
-    const dpr = window.devicePixelRatio || 1;
-    if (canvas.width === Math.round(rect.width * dpr) && canvas.height === Math.round(rect.height * dpr)) return;
-    const prevData = hasInk ? canvas.toDataURL() : null;
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.scale(dpr, dpr);
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#0B1E2D';
-    if (prevData) {
-      const img = new Image();
-      img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);
-      img.src = prevData;
-    }
-  }
-
-  function posFromEvent(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  }
-
-  function start(e) {
-    resize(); // fallback for browsers without ResizeObserver
-    drawing = true;
-    last = posFromEvent(e);
-    if (canvas.setPointerCapture && e.pointerId != null) {
-      try { canvas.setPointerCapture(e.pointerId); } catch (capErr) { /* not fatal */ }
-    }
-  }
-  function move(e) {
-    if (!drawing) return;
-    const p = posFromEvent(e);
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-    inkLength += Math.hypot(p.x - last.x, p.y - last.y);
-    last = p;
-    if (inkLength >= SIGNATURE_MIN_INK_PX) hasInk = true;
-    if (e.cancelable) e.preventDefault();
-    onChange();
-  }
-  function end() { drawing = false; last = null; }
-
-  canvas.addEventListener('pointerdown', start);
-  canvas.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', end);
-  canvas.addEventListener('pointerleave', end);
-  window.addEventListener('resize', resize);
-  // The pad mounts while its step is hidden, so also resize when it appears.
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
-  resize();
-
-  return {
-    clear() {
-      const rect = canvas.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
-      hasInk = false;
-      inkLength = 0;
-      onChange();
-    },
-    isEmpty() { return !hasInk; },
-    getBase64() {
-      if (!hasInk) return null;
-      // Flatten onto white so the saved file reads the same in Drive and admin.
-      const out = document.createElement('canvas');
-      out.width = canvas.width; out.height = canvas.height;
-      const octx = out.getContext('2d');
-      octx.fillStyle = '#ffffff';
-      octx.fillRect(0, 0, out.width, out.height);
-      octx.drawImage(canvas, 0, 0);
-      const dataUrl = out.toDataURL('image/png');
-      const commaIdx = dataUrl.indexOf(',');
-      return commaIdx === -1 ? null : dataUrl.slice(commaIdx + 1);
-    }
-  };
+// ── AGREEMENT STEP ── wording comes from the backend (one master version);
+// agreement-data.js is only the fallback when it can't be reached.
+let agreement = window.APR_AGREEMENT, agreeForm = null;
+async function loadAgreement() {
+  const lang = localStorage.getItem('apr_lang') || 'en';
+  agreement = await AprAgree.load(BACKEND, lang) || agreement;
+  if (document.getElementById('step-details').style.display === 'block') renderAgreementStep();
 }
+function agreementSummary() {
+  const lang = localStorage.getItem('apr_lang') || 'en', total = getTotal(), p = agreement.policy, when = new Date(document.getElementById('datetime').value);
+  const gear = selectedPackage ? PACKAGES.find(x => x.id === selectedPackage)?.name : Object.entries(selectedGear).map(([id, q]) => (GEAR.find(g => g.id === id)?.name || id) + ' ×' + q).join(', ');
+  const mins = AprAgree.MINUTES[selectedPackage ? (PACKAGES.find(x => x.id === selectedPackage)?.duration || '') : selectedDuration.label] || 0;
+  const time = d => d.toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return [
+    [t('agr_gear'), gear], [t('agr_duration'), selectedPackage ? (PACKAGES.find(x => x.id === selectedPackage)?.duration || '') : selectedDuration.label],
+    [t('agr_place'), document.getElementById('beach').value], [t('agr_delivery'), time(when)], [t('agr_collection'), mins ? time(new Date(+when + mins * 60000)) : ''],
+    [t('agr_total'), 'XCD ' + total], [t('agr_deposit'), 'XCD ' + depositFor(total) + (depositFor(total) === Math.ceil(total * p.depositPct / 100) ? ' (' + p.depositPct + '%)' : '')], [t('agr_pay'), (p.paymentMethods || []).map(m => t('agr_pay_' + m)).join(', ')],
+    [t('agr_cancel'), t('agr_cancel_v').replace('{h}', p.freeCancelHours).replace('{p}', p.lateCancelMaxPct)]
+  ].filter(r => r[1]);
+}
+function renderAgreementStep() {
+  if (!agreement) return;
+  const name = document.getElementById('legalName');
+  if (!name.value) name.value = (document.getElementById('fname').value + ' ' + document.getElementById('lname').value).trim();
+  AprAgree.renderText(document.getElementById('agrText'), agreement);
+  AprAgree.renderSummary(document.getElementById('agrSummary'), agreementSummary());
+  const note = document.getElementById('agrLangNote'), lang = localStorage.getItem('apr_lang') || 'en';
+  note.hidden = agreement.lang === lang; note.textContent = t('agr_english');
+  agreeForm = AprAgree.bookingForm({ acks: document.getElementById('agrAcks'), people: document.getElementById('agrPeople'), legalName: name, groupSize: document.getElementById('groupSize'), kids: document.getElementById('kidsCount'), agreement, t, onChange: updateBookBtn, keep: agreeForm });
+  updateBookBtn();
+}
+['fname', 'lname'].forEach(id => document.getElementById(id).addEventListener('change', () => { const n = document.getElementById('legalName'); if (!n.dataset.edited) { n.value = (document.getElementById('fname').value + ' ' + document.getElementById('lname').value).trim(); updateBookBtn(); } }));
+document.getElementById('legalName').addEventListener('input', e => { e.target.dataset.edited = '1'; updateBookBtn(); });
 
 // ── WAIVER / BUTTON STATE ──
 let waiverSigPad = null;
@@ -2480,22 +2439,25 @@ function hasWaiverSignature() {
 }
 
 function updateBookBtn() {
-  const waiver = document.getElementById('waiverAccepted').checked;
+  const agreeGap = agreeForm ? agreeForm.missing() : [t('waiver_h3')];
+  const waiver = !agreeGap.length;
   const fname = document.getElementById('fname').value.trim();
   const phone = document.getElementById('phone').value.trim();
   const dt = document.getElementById('datetime').value;
   const beach = document.getElementById('beach').value;
-  const ok = waiver && fname && phone && dt && beach && hasWaiverSignature();
+  const lname = document.getElementById('lname').value.trim();
+  const ok = waiver && fname && lname && phone && dt && beach && hasWaiverSignature();
   document.getElementById('btnBook').disabled = !ok;
   // Tell the guest what is still missing instead of leaving a dead button.
   // Uses the on-page label text so it follows the chosen language.
   const lbl = sel => (document.querySelector(sel)?.textContent || '').replace(/[*✍️🏖️⚠]/gu, '').trim();
   const missing = [];
   if (!fname) missing.push(lbl('label[for="fname"]'));
+  if (!lname) missing.push(lbl('label[for="lname"]'));
   if (!phone) missing.push(lbl('label[for="phone"]'));
   if (!dt) missing.push(lbl('label[for="datetime"]'));
   if (!beach) missing.push(lbl('label[for="beach"]'));
-  if (!waiver) missing.push(lbl('[data-i18n="waiver_h3"]'));
+  if (!waiver) missing.push(...agreeGap);
   if (!hasWaiverSignature()) missing.push(lbl(sigMode === 'typed' ? '[data-i18n="sig_type_label"]' : '[data-i18n="sig_below"]'));
   const m = document.getElementById('bookMissing');
   if (m) m.textContent = ok ? '' : '⚠ ' + missing.join(' · ');
@@ -2620,13 +2582,14 @@ async function submitBooking() {
   if (shortfall) {
     renderStockNotice();
     showToast(shortfall, 'warn');
-    btn.innerHTML = t('btn_confirm', 'Confirm Booking');
+    btn.innerHTML = t('btn_confirm', 'Submit Booking Request');
     btn.disabled = false;
     return;
   }
   const usedDealIds = selectedPackage ? [] : Object.keys(selectedGear).map(dealFor).filter(Boolean).map(d => d.id);
 
-  const refNum = 'APR-' + Date.now().toString(36).toUpperCase().slice(-6);
+  // Random, so two guests booking in the same second can never share a reference.
+  const refNum = 'APR-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
   const gear_summary = selectedPackage
     ? PACKAGES.find(x=>x.id===selectedPackage)?.name
     : Object.entries(selectedGear).map(([id,qty]) => {
@@ -2669,6 +2632,7 @@ async function submitBooking() {
     // Own column on the booking (typedSignature); still echoed in notes above
     // so older staff screens that only show notes keep seeing it.
     typedSignature: waiverSig || undefined,
+    ...agreeForm.values(),
     source: 'PWA',
   };
 
@@ -2683,57 +2647,16 @@ async function submitBooking() {
 
   let ok = false;
   let queued = false;
-  let soldOut = false, unreadable = false; // unreadable: sent, but this browser can't see the reply
+  let soldOut = false, reply = {};
   try {
-    // A photo/signature payload is too large for a URL query string, so it
-    // must go via POST. Everything else still prefers GET, since GAS
-    // reliably returns a readable JSON response for GET but not for POST
-    // (CORS preflight issue). Both paths route their offline fallback
-    // through the shared IndexedDB queue (offline-queue.js) instead of the
-    // old localStorage one — refNum is fixed above, before any attempt, and
-    // reused verbatim on every retry, which is what makes saveBooking's
-    // existing duplicate-ref check in Code.gs safe to rely on here.
-    if (payload.idPhotoBase64 || payload.signatureBase64) {
-      const result = await AQPQueue.queueOrSend(BACKEND, payload, { forceNoCors: true, dedupeKey: refNum });
-      ok = result.ok;
-      queued = result.queued === true;
-      unreadable = ok && !queued;
-    } else {
-      const params = new URLSearchParams();
-      params.append('data', JSON.stringify(payload));
-      const getUrl = BACKEND + '?' + params.toString();
-      try {
-        const res = await fetch(getUrl, { method: 'GET' });
-        const data = await res.json();
-        if (data && data.ok === true) {
-          ok = true;
-          soldOut = data.soldOut === true;
-        } else if (data && data.ok === false && data.error === 'Offline') {
-          // sw.js's synthetic offline Response — the GET never actually
-          // reached the network, so this is a real connectivity gap, not a
-          // validation failure. Queue it instead of reporting a hard fail.
-          await AQPQueue.enqueue(BACKEND, payload, refNum);
-          ok = true; queued = true;
-        } else {
-          ok = false; // real server-side error — do not queue, report it
-        }
-      } catch(e1) {
-        // Real thrown network error on the GET itself. Try the old no-cors
-        // POST fallback once; if that also fails, queue.
-        try {
-          await fetch(BACKEND, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify(payload),
-          });
-          ok = true; unreadable = true; // no-cors means we can't read the response; checked below
-        } catch (e2) {
-          await AQPQueue.enqueue(BACKEND, payload, refNum);
-          ok = true; queued = true;
-        }
-      }
-    }
+    // Always POST: guest details never go into a web address. text/plain needs no
+    // preflight, so the reply is readable. No signal: kept on the phone and sent later
+    // with the same reference, so it is never booked twice.
+    const result = await AQPQueue.queueOrSend(BACKEND, payload, { dedupeKey: refNum, timeoutMs: 60000 });
+    ok = result.ok === true;
+    queued = result.queued === true;
+    soldOut = result.soldOut === true;
+    reply = result;
   } catch(e) {
     console.error('API error:', e);
     try {
@@ -2742,16 +2665,9 @@ async function submitBooking() {
     } catch(e2) { ok = false; }
   }
 
-  if (ok && unreadable) {
-    try {
-      const res = await fetch(BACKEND + '?action=checkBooking&ref=' + encodeURIComponent(refNum), { signal: AbortSignal.timeout(10000) });
-      const chk = await res.json();
-      if (chk && chk.ok === true && chk.booked === false) soldOut = true;
-    } catch (e) { /* can't check: the owner's alarm covers it */ }
-  }
   if (soldOut) {
     btn.disabled = false;
-    btn.innerHTML = t('btn_confirm', 'Confirm Booking');
+    btn.innerHTML = t('btn_confirm', 'Submit Booking Request');
     await loadAvailability();
     const msg = 'We could not hold this booking. Someone may have just taken the last one. Please pick another time or change your gear, or message us on WhatsApp.';
     const notice = document.getElementById('stockNotice');
@@ -2764,6 +2680,7 @@ async function submitBooking() {
     document.getElementById('bookingRef').textContent = refNum;
     renderDepositBox(refNum, payload.total, payload.fname);
     if (!queued) addCardDepositButton(refNum);
+    AprAgree.renderLinks(document.getElementById('agrLinks'), reply, queued, t);
     renderBankGuide('bankGuideSuccess', refNum, depositFor(payload.total) || payload.total);
     document.getElementById('step-gear').style.display='none';
     document.getElementById('step-details').style.display='none';
@@ -2772,8 +2689,9 @@ async function submitBooking() {
     showToast(queued ? 'Saved — will send once you\'re back online' : 'Request sent — we\'ll confirm on WhatsApp', queued ? '' : 'success');
   } else {
     btn.disabled = false;
-    btn.innerHTML = t('btn_confirm', 'Confirm Booking');
-    showToast('Something went wrong. Try WhatsApp instead.','error');
+    btn.innerHTML = t('btn_confirm', 'Submit Booking Request');
+    showToast(reply.error || 'Something went wrong. Try WhatsApp instead.', 'error');
+    if (/reload|updated/i.test(reply.error || '')) loadAgreement();
   }
 }
 

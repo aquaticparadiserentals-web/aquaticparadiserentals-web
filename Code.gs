@@ -84,7 +84,9 @@ var FIELDS = ['ref','fname','lname','phone','email','datetime','groupSize',
 // 'delivering' sits between confirmed and done — a driver sets it when they
 // actually leave with the gear, which is also what starts auto-GPS sharing
 // in dispatch.html (see updateDriverLocation).
-var VALID_STATUSES = ['pending', 'confirmed', 'delivering', 'done'];
+// awaiting_payment … returned added 2026-12-25 (see CC_NEXT for the allowed order).
+// 'done' now means returned and cleared, not delivered.
+var VALID_STATUSES = ['pending', 'awaiting_payment', 'confirmed', 'ready', 'delivering', 'active', 'collecting', 'returned', 'done', 'cancelled', 'refunded'];
 var INVENTORY_SHEET_NAME = 'INVENTORY';
 var STAFF_SHEET_NAME = 'STAFF';
 var FEEDBACK_SHEET_NAME = 'FEEDBACK';
@@ -926,7 +928,7 @@ var PACKAGE_GEAR = [
   ['Day Rental Combo', { SUP: 1, SNK: 1 }],
   ['Premium Paddle', { SUP: 1, SNK: 2 }]
 ];
-var ACTIVE_BOOKING_STATUSES = ['pending', 'confirmed', 'delivering'];
+var ACTIVE_BOOKING_STATUSES = ['pending', 'awaiting_payment', 'confirmed', 'ready', 'delivering', 'active', 'collecting', 'returned'];
 var STOCK_PROP = 'stock_config';
 var DEALS_PROP = 'deals';
 
@@ -967,6 +969,14 @@ function _bookingWindow(datetime, duration) {
   return { start: start, end: start + _durationMinutes(duration) * 60000 };
 }
 
+// Same window, but gear that is still with a guest (or back and not yet cleared)
+// stays reserved past its end time, so a late return can't be booked twice.
+function _heldWindow(datetime, duration, status) {
+  var w = _bookingWindow(datetime, duration);
+  if (w && ['active', 'collecting', 'returned'].indexOf(status) !== -1) w.end = Math.max(w.end, Date.now() + 3600000);
+  return w;
+}
+
 function _readJsonProp(key, fallback) {
   try {
     var raw = PropertiesService.getScriptProperties().getProperty(key);
@@ -1002,7 +1012,7 @@ function _heldInWindow(start, end, excludeRef) {
     var status = String(row[iStatus] || '').trim();
     if (!status || status === 'N/A') status = 'pending';
     if (ACTIVE_BOOKING_STATUSES.indexOf(status) === -1) continue;
-    var w = _bookingWindow(row[iDt], row[iDur]);
+    var w = _heldWindow(row[iDt], row[iDur], status);
     if (!w || !(w.start < end && start < w.end)) continue;
     var q = _gearDemand(row[iGear]);
     Object.keys(q).forEach(function (k) { held[k] = (held[k] || 0) + q[k]; });
@@ -2328,6 +2338,7 @@ function _saveBookDraft(id) {
 
 // ── 7AM DAILY BRIEFING (also on demand: send "/today" to the bot) ──
 function dailyBriefing() {
+  try { _ccReminders(); } catch (remErr) { _logError('_ccReminders', remErr); }
   try { _sendBriefing(); } catch (err) { _logError('dailyBriefing', err); }
   _purgeOldChats(); // privacy: chats older than CHAT_KEEP_DAYS
   _purgeOldIdPhotos(); // privacy: ID photos 30 days after the rental
@@ -3228,11 +3239,15 @@ function doGet(e) {
       } catch (parseErr) {
         return _json({ ok: false, error: 'Invalid booking data format' });
       }
-      return _json(saveBooking(parsed));
+      return _json(saveBooking(_publicBooking(parsed)));
     }
     if (p.action === 'ceoLoginInfo') {
       // Public, no token — only says whether a CEO password has been set.
       return _json(ceoLoginInfo());
+    }
+    if (p.action === 'getAgreement') {
+      // Public: the agreement wording guests sign today.
+      return _json(getAgreement(p));
     }
     if (p.action === 'academyInfo') {
       // Public, no data — lets the Staff Academy page know this backend
@@ -3355,6 +3370,12 @@ function doPost(e) {
       if (!_rateLimitOk('chat', CHAT_RATE_MAX_PER_MINUTE)) return _json({ ok: false, error: 'Busy — try again in a minute.' });
       if (payload.action === 'chatDelete') return _json(chatDelete(payload));
       return _json(chatFetch(payload));
+    }
+    // Contracts & compliance. Own request limit, so staff checklists never use up
+    // the budget guest bookings need. Token and link checks live inside _ccRoute.
+    if (/^cc[A-Z]/.test(String(payload.action || ''))) {
+      if (!_rateLimitOk('cc', CC_RATE_MAX_PER_MINUTE)) return _json({ ok: false, error: 'Busy, please try again in a minute.' });
+      return _json(_ccRoute(payload) || { ok: false, error: 'Unknown action' });
     }
     if (!_rateLimitOk('api', API_RATE_LIMIT_MAX_PER_MINUTE)) {
       return _json({ ok: false, error: 'Too many requests — please wait a minute.' });
@@ -3624,7 +3645,8 @@ function doPost(e) {
       if (!_authOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
       return _json(getCashFlowSummary(payload));
     }
-    return _json(saveBooking(payload));
+    if (payload.action) return _json({ ok: false, error: 'Unknown action' });
+    return _json(saveBooking(_publicBooking(payload)));
   } catch (err) {
     return _json(_fail('doPost', err));
   }
@@ -4009,6 +4031,7 @@ var RATE_LIMIT_MAX_PER_MINUTE = 20;
 // location pings, 15min weather refresh) so it only bites a scripted flood,
 // not a busy owner/dispatch session.
 var API_RATE_LIMIT_MAX_PER_MINUTE = 100;
+var CC_RATE_MAX_PER_MINUTE = 200;
 
 function _rateLimitOk(bucket, maxPerMinute) {
   try {
@@ -4025,6 +4048,19 @@ function _rateLimitOk(bucket, maxPerMinute) {
   }
 }
 
+function _sameBooking(header, row, p) {
+  var digits = function (v) { return String(v === undefined || v === null ? '' : v).replace(/\D/g, ''); };
+  return digits(row[header.indexOf('phone')]) === digits(p.phone);
+}
+// A retry of a booking that is already in: give the guest the same links again.
+function _dupResult(p) {
+  var out = { ok: true, ref: p.ref, duplicate: true };
+  try {
+    if (p._public && p.agreement && _ccRows('AGREEMENT_ACCEPTANCES', function (r) { return r.ref === p.ref; }).length) { out.signed = true; out.agreementUrl = _ccDocUrl(p.ref); out.waivers = _ccWaiverLinks(p.ref); }
+  } catch (err) { _logError('_dupResult', err); }
+  return out;
+}
+
 function saveBooking(p) {
   try {
     if (!_rateLimitOk()) {
@@ -4033,6 +4069,8 @@ function saveBooking(p) {
 
     var validation = _validateBookingPayload(p);
     if (!validation.valid) return { ok: false, error: validation.error };
+    var signError = _ccCheckBooking(p);
+    if (signError) return { ok: false, error: signError };
 
     var sh = _sheet();
     var data;
@@ -4047,7 +4085,9 @@ function saveBooking(p) {
       for (var i = 1; i < data.length; i++) {
         if (String(data[i][refIdx]) === String(p.ref)) {
           // Already saved — return success without re-inserting or re-notifying.
-          return { ok: true, ref: p.ref, duplicate: true };
+          // A different guest with the same ref must not be told "booked".
+          if (!_sameBooking(data[0], data[i], p)) return { ok: false, error: 'Please try again', refTaken: true };
+          return _dupResult(p);
         }
       }
     }
@@ -4072,11 +4112,20 @@ function saveBooking(p) {
 
     // Stock check + row write happen under one script lock, so two guests
     // grabbing the last board at the same moment are handled one at a time.
-    // A lock timeout doesn't block the booking — it just skips the check.
+    // If the lock can't be had, a guest is asked to try again.
     var stockLock = LockService.getScriptLock();
     var haveStockLock = false;
     try { stockLock.waitLock(20000); haveStockLock = true; }
-    catch (lockErr) { _logError('saveBooking.stockLock', lockErr); }
+    catch (lockErr) {
+      _logError('saveBooking.stockLock', lockErr);
+      if (p._public) return { ok: false, error: 'Busy, please try again' }; // never sell without the stock check
+    }
+    // The same phone may have retried while this request waited for the lock.
+    var again = sh.getDataRange().getValues();
+    for (var ag = 1; ag < again.length; ag++) if (String(again[ag][again[0].indexOf('ref')]) === String(p.ref)) {
+      if (haveStockLock) stockLock.releaseLock();
+      return _dupResult(p);
+    }
     var stock = _reserveStockForBooking(p);
     var flags = [];
     // The owner logging a booking by hand was already warned, so that one is their call.
@@ -4161,6 +4210,13 @@ function saveBooking(p) {
       }
     }
 
+    // Signed agreement and one waiver per person (see CONTRACTS & COMPLIANCE).
+    var signed = {};
+    try { signed = _ccAfterBooking(p); } catch (ccErr) { _logError('saveBooking.agreement', ccErr); signed = { error: 'not saved' }; }
+    if (signed.error) { // the booking is safe; the checklist keeps the gear back until someone signs
+      try { _alarm('SIGNATURE NOT SAVED ' + p.ref, 'Booking ' + p.ref + ' is in, but the signature was not saved. Have the guest sign on the staff phone at handover.', false); } catch (e) {}
+    }
+
     // Idempotent notification: only mark/send once, and never let a mail
     // failure roll back or block the booking save.
     try {
@@ -4177,7 +4233,7 @@ function saveBooking(p) {
       _logError('saveBooking.guestEmail', guestErr);
     }
 
-    return { ok: true, ref: p.ref };
+    return { ok: true, ref: p.ref, signed: signed.signed === true, agreementUrl: signed.agreementUrl || '', waivers: signed.waivers || [] };
   } catch (err) {
     return _fail('saveBooking', err);
   }
@@ -4248,7 +4304,7 @@ function getPayLink(p) {
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][I.ref]) !== ref) continue;
       var st = String(data[i][I.status] || '');
-      if (st === 'cancelled' || st === 'done' || String(data[i][I.depositStatus]) === 'received') return { ok: true, url: null };
+      if (_isCancelled(st) || st === 'done' || String(data[i][I.depositStatus]) === 'received') return { ok: true, url: null };
       // Price from the price list only. If the gear isn't recognised, no online link.
       var expected = _expectedTotal(data[i][I.gear], data[i][I.duration]);
       if (expected === null || !(expected > 0)) return { ok: true, url: null };
@@ -4431,7 +4487,7 @@ function getCustomers(limit) {
 
       // Double-booking conflict: two still-active (pending/confirmed)
       // bookings for the same guest whose time windows overlap.
-      var active = bookings.filter(function (b) { return b.status === 'pending' || b.status === 'confirmed' || b.status === 'delivering'; });
+      var active = bookings.filter(function (b) { return ACTIVE_BOOKING_STATUSES.indexOf(_ccStatus(b.status)) !== -1; });
       var hasConflict = false;
       for (var a = 0; a < active.length && !hasConflict; a++) {
         var aStart = new Date(active[a].datetime).getTime();
@@ -4689,12 +4745,18 @@ function updateStatus(p) {
       if (String(data[i][refIdx]) === String(p.ref)) {
         var was = String(data[i][statusIdx] || '').trim() || 'pending';
         if (was === 'N/A') was = 'pending';
+        if (was === p.status) return { ok: true };
+        var staffAsk = p.token !== undefined && p.token !== APP_TOKEN;
+        var stepError = _ccStatusError(p.ref, was, p.status, !staffAsk);
+        if (stepError) return { ok: false, error: stepError };
         if (ACTIVE_BOOKING_STATUSES.indexOf(was) === -1 && ACTIVE_BOOKING_STATUSES.indexOf(p.status) !== -1) {
           var iG = data[0].indexOf('gear'), iD = data[0].indexOf('datetime'), iL = data[0].indexOf('duration');
           var short = _shortfallFor(data[i][iG], data[i][iD], data[i][iL], p.ref);
           if (short.length) return { ok: false, error: 'Not enough gear for that time. ' + short.join('; ') };
         }
         sh.getRange(i + 1, statusIdx + 1).setValue(p.status);
+        _ccLog(p.ref, 'status', p.status, { by: _ccText(p.by, 60) || (staffAsk ? 'Staff' : 'Owner'), role: staffAsk ? 'staff' : 'owner' });
+        if (['confirmed', 'awaiting_payment', 'delivering', 'cancelled', 'done'].indexOf(p.status) !== -1) _ccEmail(p.ref, p.status);
         return { ok: true };
       }
     }
@@ -4953,6 +5015,7 @@ function getCommissionReport(p) {
         var row = data[i];
         var rentalDate = row[idx.datetime] ? new Date(row[idx.datetime]) : null;
         if (!rentalDate || isNaN(rentalDate.getTime()) || rentalDate < start || rentalDate > end) continue;
+        if (_isCancelled(row[idx.status])) continue; // cancelled bookings are not sales
 
         var total = Number(row[idx.total]) || 0;
         var staffId = String(row[idx.staffId] || '').trim();
@@ -5156,6 +5219,7 @@ function getCashFlowSummary(p) {
         var row = data[i];
         var rentalDate = row[idx.datetime] ? new Date(row[idx.datetime]) : null;
         if (!rentalDate || isNaN(rentalDate.getTime()) || rentalDate < start || rentalDate > end) continue;
+        if (_isCancelled(row[idx.status])) continue; // cancelled bookings are not sales
         income += Number(row[idx.total]) || 0;
       }
     }
@@ -5176,6 +5240,7 @@ function getCashFlowSummary(p) {
         var row2 = data[j];
         var rentalDate2 = row2[idx.datetime] ? new Date(row2[idx.datetime]) : null;
         if (!rentalDate2 || isNaN(rentalDate2.getTime()) || rentalDate2 < trailingStart || rentalDate2 > today) continue;
+        if (_isCancelled(row2[idx.status])) continue;
         trailingIncome += Number(row2[idx.total]) || 0;
       }
     }
@@ -5196,6 +5261,7 @@ function getCashFlowSummary(p) {
         var row3 = data[k];
         var rentalDate3 = row3[idx.datetime] ? new Date(row3[idx.datetime]) : null;
         if (!rentalDate3 || isNaN(rentalDate3.getTime()) || rentalDate3 < today || rentalDate3 > upcomingEnd) continue;
+        if (_isCancelled(row3[idx.status])) continue;
         if (String(row3[idx.depositStatus]) === 'received') continue;
         var total3 = Number(row3[idx.total]) || 0;
         var deposit3 = Number(row3[idx.depositAmount]) || 0;
@@ -6425,6 +6491,31 @@ function _emailModel(p, status) {
   };
 }
 
+function _cancelLine() {
+  var p = {}; try { p = (_ccCurrentVersion() || {}).policy || {}; } catch (err) { _logError('_cancelLine', err); }
+  return p.freeCancelHours === undefined ? 'Need to cancel? Message us on WhatsApp.' : 'Cancel free of charge up to ' + p.freeCancelHours + ' hours before your start time. After that, up to ' + p.lateCancelMaxPct + '% may be charged. No refund for early returns.';
+}
+function _emailPayText(m) {
+  var x = m.extra || {};
+  if (m.status === 'cancelled') return 'Nothing more to pay.' + (x.refund > 0 ? ' Refund due to you: XCD ' + _money(x.refund) + (x.fee > 0 ? ', after a late cancellation charge of XCD ' + _money(x.fee) : '') + '.' : '');
+  if (m.status === 'refunded') return 'Refund sent: XCD ' + _money(x.amount) + '.';
+  if (m.status === 'done') return 'Thank you.';
+  return _ccPaidText(m.ref) || _payLine();
+}
+function _ccPaidText(ref) {
+  try {
+    var x = _ccOne(ref); if (!x || !(x.st.money.paid > 0)) return '';
+    return 'Received: XCD ' + _money(x.st.money.paid) + '. ' + (x.st.money.due > 0 ? 'Still to pay before handover: XCD ' + _money(x.st.money.due) + '.' : 'Paid in full.');
+  } catch (err) { _logError('_ccPaidText', err); return ''; }
+}
+// Private links: the signed copy, and one waiver link per person who still has to sign.
+function _emailDocs(m) {
+  var out = [];
+  if (m.agreementUrl) out.push(['Your signed agreement', m.agreementUrl, 'Read or download a copy']);
+  (m.waivers || []).forEach(function (w) { out.push([w.kind === 'minor' ? 'Parent or guardian consent for ' + w.name : 'Waiver for ' + w.name, w.url, 'Open and sign']); });
+  return out;
+}
+
 var EMAIL_STATUS = {
   pending: { heading: 'Booking Request Received', badge: 'PENDING CONFIRMATION', badgeBg: EMAIL_C.yellow, badgeInk: EMAIL_C.ink, label: 'Pending confirmation',
     intro: "We've received your rental request. It is not confirmed yet: we will check availability and message you on WhatsApp.",
@@ -6435,7 +6526,21 @@ var EMAIL_STATUS = {
     next: ['Be at the agreed place a few minutes before your start time.', 'We bring the gear and life jackets, and show you how to use it.', 'Message us on WhatsApp if your plans change.'] },
   cancelled: { heading: 'Booking Cancelled', badge: 'CANCELLED', badgeBg: EMAIL_C.red, badgeInk: '#ffffff', label: 'Cancelled',
     intro: 'This booking has been cancelled. Message us if you would like another date.', button: 'CONTACT OUR TEAM',
-    next: ['If you paid anything, we will arrange your refund on WhatsApp.'] }
+    next: ['If you paid anything, we will arrange your refund on WhatsApp.'] },
+  awaiting_payment: { heading: 'Payment Needed', badge: 'AWAITING PAYMENT', badgeBg: EMAIL_C.yellow, badgeInk: EMAIL_C.ink, label: 'Awaiting payment',
+    intro: 'Your gear is available. We will confirm your booking once your payment arrives.', button: 'GET PAYMENT DETAILS',
+    next: ['Message us on WhatsApp for the payment details.', 'Put your booking reference on the payment.', 'We confirm your booking when it arrives.'] },
+  reminder: { heading: 'Your Rental Is Today', badge: 'TODAY', badgeBg: EMAIL_C.green, badgeInk: '#ffffff', label: 'Confirmed',
+    intro: 'We look forward to seeing you today.', button: 'CONTACT OUR TEAM',
+    next: ['Be at the agreed place a few minutes before your start time.', 'Everyone in your group signs before we hand over the gear.', 'We check the wind and sea before you go out.'] },
+  delivering: { heading: 'We Are On Our Way', badge: 'ON THE WAY', badgeBg: EMAIL_C.teal, badgeInk: '#ffffff', label: 'On the way',
+    intro: 'Our team has left with your gear.', button: 'CONTACT OUR TEAM',
+    next: ['Meet us at the agreed place.', 'We fit your life jackets and give you a short safety briefing.'] },
+  done: { heading: 'Thank You', badge: 'COMPLETED', badgeBg: EMAIL_C.green, badgeInk: '#ffffff', label: 'Completed',
+    intro: 'Your gear is back with us and your rental is complete.', button: 'BOOK AGAIN',
+    next: ['Tell us how it went: ' + SITE_URL + '/feedback.html'] },
+  refunded: { heading: 'Refund Sent', badge: 'REFUNDED', badgeBg: EMAIL_C.teal, badgeInk: '#ffffff', label: 'Refunded',
+    intro: 'We have sent your refund.', button: 'CONTACT OUR TEAM', next: ['Bank transfers can take a few working days to show.'] }
 };
 
 function buildGuestEmailHtml(m) {
@@ -6484,7 +6589,7 @@ function buildGuestEmailHtml(m) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + lines +
     '<tr><td style="padding:10px 0 0;font:bold 16px ' + F + ';color:' + C.ink + ';border-top:1px solid #9BD3A8">Total</td><td align="right" style="padding:10px 0 0;font:bold 22px ' + F + ';color:' + C.ink + ';border-top:1px solid #9BD3A8;white-space:nowrap">XCD ' + _money(m.total) + '</td></tr>' +
     '<tr><td></td><td align="right" style="font:13px ' + F + ';color:' + C.muted + '">About USD ' + _money(m.usd) + '</td></tr></table>' +
-    '<div style="font:13px/1.45 ' + F + ';color:' + C.muted + ';margin-top:10px">' + (m.status === 'cancelled' ? 'Nothing more to pay.' : 'Nothing has been charged. Pay cash on the beach, or by bank transfer: we send the details on WhatsApp.') + '</div>' +
+    '<div style="font:13px/1.45 ' + F + ';color:' + C.muted + ';margin-top:10px">' + (_emailPayText(m)) + '</div>' +
     '</td></tr></table>' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr><td align="center" bgcolor="' + C.green + '" style="border-radius:12px">' +
     '<a href="' + wa + '" style="display:block;padding:15px 12px;font:bold 16px/1.3 ' + F + ';color:#ffffff;text-decoration:none;border-radius:12px">' + st.button + '</a></td></tr>' +
@@ -6521,10 +6626,14 @@ function buildGuestEmailHtml(m) {
     '<tr><td style="padding:8px 8px 0;text-align:center;font-size:0">' + cols([details, payment], 290) + '</td></tr>' +
     // 7. next steps
     '<tr><td style="padding:14px 20px 4px"><div style="font:bold 16px ' + F + ';color:' + C.deep + ';margin-bottom:4px">What happens next</div><table role="presentation" cellpadding="0" cellspacing="0">' + steps + '</table></td></tr>' +
+    (_emailDocs(m).length ? '<tr><td style="padding:12px 14px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.aqua + ';border:1px solid ' + C.line + ';border-radius:12px"><tr><td style="padding:14px 16px"><div style="font:bold 16px ' + F + ';color:' + C.deep + '">Agreement and waivers</div>' +
+      _emailDocs(m).map(function (d) { return '<div style="font:14px/1.5 ' + F + ';color:' + C.ink + ';margin-top:8px">' + esc(d[0]) + '<br><a href="' + esc(d[1]) + '" style="color:' + C.teal + ';font-weight:bold">' + d[2] + '</a></div>'; }).join('') +
+      '<div style="font:12px/1.5 ' + F + ';color:' + C.muted + ';margin-top:8px">These links are private. Send each waiver link only to the person named.</div></td></tr></table></td></tr>' : '') +
     // 8. weather promise
     '<tr><td style="padding:14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.deep + ';border-radius:12px"><tr><td style="padding:16px 18px">' +
       '<div style="font:bold italic 19px ' + F + ';color:' + C.yellow + '">Our Bad-Weather Promise</div>' +
       '<div style="font:14px/1.5 ' + F + ';color:#ffffff;margin-top:6px">We check wind and sea conditions every day. If conditions are unsafe at your rental time, you choose: a free rebooking to another available day, or a full refund of anything paid.</div>' +
+      '<div style="font:13px/1.5 ' + F + ';color:#D5ECEC;margin-top:8px">' + _emailEsc(_cancelLine()) + '</div>' +
       '<div style="font:13px/1.5 ' + F + ';color:#D5ECEC;margin-top:8px">Life jackets are included, and every guest on the water wears one.</div></td></tr></table></td></tr>' +
     // 9. help links
     '<tr><td style="padding:0 14px 14px;text-align:center;font-size:0"><div style="background:' + C.aqua + ';border-radius:12px;padding:4px">' +
@@ -6546,10 +6655,11 @@ function buildGuestEmailText(m) {
   out.push('', 'BOOKING DETAILS', 'Reference: ' + m.ref);
   [['Name', m.fullName], ['Date', m.date], ['Time', m.time], ['Duration', m.duration], ['Group size', m.guests], ['Delivery / beach', m.beach], ['Your instructions', m.instructions], ['Status', st.label]]
     .forEach(function (r) { if (r[1]) out.push(r[0] + ': ' + r[1]); });
-  out.push('', 'TOTAL: XCD ' + _money(m.total) + ' (about USD ' + _money(m.usd) + ')', m.status === 'cancelled' ? 'Nothing more to pay.' : 'Nothing has been charged. Pay cash on the beach, or by bank transfer: we send the details on WhatsApp.', '');
+  out.push('', 'TOTAL: XCD ' + _money(m.total) + ' (about USD ' + _money(m.usd) + ')', _emailPayText(m), '');
   out.push(st.button + ': https://wa.me/17844963447 (WhatsApp +1 784 496 3447)', '', 'WHAT HAPPENS NEXT');
   st.next.forEach(function (s, i) { out.push((i + 1) + '. ' + s); });
-  out.push('', 'OUR BAD-WEATHER PROMISE', 'If conditions are unsafe at your rental time, you choose: a free rebooking to another available day, or a full refund of anything paid.', '',
+  if (_emailDocs(m).length) { out.push('', 'AGREEMENT AND WAIVERS (private links)'); _emailDocs(m).forEach(function (d) { out.push(d[0] + ': ' + d[1]); }); }
+  out.push('', 'OUR BAD-WEATHER PROMISE', 'If conditions are unsafe at your rental time, you choose: a free rebooking to another available day, or a full refund of anything paid.', '', 'CANCELLING', _cancelLine(), '',
     'Safety rules: ' + SITE_URL + '/rules.html', 'Website: ' + SITE_URL, 'Open daily 8:00 AM to 6:00 PM, Bequia, St. Vincent and the Grenadines');
   return out.join('\n');
 }
@@ -6558,6 +6668,7 @@ function sendGuestConfirmation(p) {
   var email = p && p.email ? String(p.email).trim() : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
   var m = _emailModel(p, 'pending');
+  _ccEmailLinks(m, String(p.ref));
   var subject = 'Booking Request Received | ' + m.ref + ' | Aquatic Paradise Rentals';
   var mail = _inlineEmailPhotos(buildGuestEmailHtml(m));
   GmailApp.sendEmail(email, subject, buildGuestEmailText(m), { name: 'Aquatic Paradise Rentals', htmlBody: mail.html, inlineImages: mail.images });
@@ -7023,7 +7134,7 @@ function _notifyTodaysGuestsOfConditions(weather) {
     var bookingDate = row[datetimeIdx] ? new Date(row[datetimeIdx]) : null;
 
     if (!email || !ref) continue;
-    if (status === 'done') continue; // already completed, no need to warn
+    if (status === 'done' || _isCancelled(status)) continue; // already completed, no need to warn
     if (!bookingDate || isNaN(bookingDate.getTime()) || bookingDate.toDateString() !== todayStr) continue;
     if (notifiedToday.indexOf(ref) !== -1) continue; // already emailed today
 
@@ -7190,7 +7301,7 @@ function sendAutoReport() {
   for (var i = 1; i < data.length; i++) {
     var row = data[i];
     var ts = row[idx.Timestamp] ? new Date(row[idx.Timestamp]) : null;
-    if (!ts || isNaN(ts.getTime()) || ts < cutoff) continue;
+    if (!ts || isNaN(ts.getTime()) || ts < cutoff || _isCancelled(row[idx.status])) continue;
 
     bookingCount++;
     var total = Number(row[idx.total]) || 0;
@@ -7315,3 +7426,795 @@ function _deleteExistingReportTriggers() {
 function testReportNow() {
   sendAutoReport();
 }
+
+// ══════════════════════════════════════════════════════════════════════
+// ── CONTRACTS & COMPLIANCE ──
+// Added 2026-12-25. One master agreement (versioned), a signed record per
+// person, a release checklist per booking, handover/return records, a payment
+// ledger and incident reports. New sheets only; existing BOOKINGS columns are
+// not changed. See docs/AGREEMENT_ARCHITECTURE.md.
+//
+// Rules that are enforced here, not just on the pages:
+//   • Signed records are only ever added, never edited. Each one carries a hash
+//     of itself and of the record before it, so an edit made straight in the
+//     Google Sheet shows up in the owner's "Check records" test.
+//   • A version is published only after a named legal reviewer AND the owner.
+//   • Gear can't be handed over until the safety and agreement items are done.
+// ══════════════════════════════════════════════════════════════════════
+// >>> AGREEMENT SEED (made by tools/build_agreement.js from agreement/master.json, do not edit here)
+var AGREEMENT_SEED = {"published":{"id":"AGR-1","version":"v1.0","content":{"title":"RENTAL AGREEMENT & LIABILITY WAIVER — AQUATIC PARADISE RENTALS","intro":"By submitting this booking, I acknowledge and agree to the following:","clauses":[{"h":"ASSUMPTION OF RISK","t":"I understand that water sports activities carry inherent risks including but not limited to drowning, injury from equipment, collision, and unpredictable sea conditions. I voluntarily assume all such risks."},{"h":"RELEASE OF LIABILITY","t":"I, on behalf of myself and my party, release Aquatic Paradise Rentals, its owners, employees, and agents from any and all claims, demands, or causes of action arising from my participation in rental activities."},{"h":"EQUIPMENT RESPONSIBILITY","t":"I agree to use all rental equipment responsibly and in accordance with staff instructions. I am financially responsible for any loss or damage to equipment beyond normal wear."},{"h":"SAFETY COMPLIANCE","t":"I agree to wear provided safety equipment (life jacket/PFD) at all times when required by staff. I will follow all safety instructions given by APR team members."},{"h":"SWIMMING ABILITY","t":"I confirm that all members of my party who will use water-based equipment are comfortable in open water and have disclosed any relevant medical conditions."},{"h":"PAYMENT & CANCELLATION","t":"Full payment is due at the start of rental. Cancellations within 2 hours of scheduled start time may be subject to a 50% charge. No refunds for early returns. If Aquatic Paradise Rentals cancels a booking due to unsafe weather or sea conditions, the guest may choose a free rebooking or a full refund of any amount paid."},{"h":"GOVERNING LAW","t":"This agreement is governed by the laws of St. Vincent and the Grenadines."}],"acks":{"agreement":"I have read and accept the rental agreement.","risks":"I understand the inherent risks associated with the activity.","safety":"I agree to follow the applicable safety instructions.","accurate":"I confirm that the information I provided is accurate.","esign":"I agree to sign this agreement electronically."}},"policy":{"depositPct":25,"depositMinXCD":20,"freeCancelHours":2,"lateCancelMaxPct":50,"weatherChoice":"free rebooking or full refund","earlyReturnRefund":false,"lateReturnBasis":"standard hourly rate","paymentMethods":["bank"],"fullPaymentBeforeHandover":true},"note":"Wording copied word for word from the booking page as it was on 25 Dec 2026. In use before this system existed. No record of a lawyer's review."},"draft":{"id":"AGR-2","version":"v2.0","content":{"title":"RENTAL AGREEMENT & LIABILITY WAIVER — AQUATIC PARADISE RENTALS","intro":"Please read this agreement before you sign. It explains what you are renting, the risks, and what we each agree to.","clauses":[{"h":"What you are renting","t":"You are renting the equipment listed on your booking for the date, time and duration shown. Aquatic Paradise Rentals delivers the equipment to the agreed beach in Bequia and collects it there. For mainland customers, equipment pick-up and return is at Port Elizabeth Harbour, Bequia, by prior arrangement. Any ferry, freight or transportation charge is shown separately."},{"h":"Who may take part","t":"The person booking must be 18 or older. Each adult taking part signs their own waiver. Anyone under 18 needs the consent of a parent or legal guardian and must be supervised by a responsible adult the whole time."},{"h":"Life jackets","t":"All participants using rental equipment on the water must wear an appropriate, correctly fitted personal flotation device where applicable to the activity and approved operating procedure. We provide life jackets free of charge."},{"h":"Staying safe","t":"You agree to listen to the safety briefing, follow staff instructions, stay inside the area staff show you, and stop if conditions change. Do not use the equipment after drinking alcohol or taking drugs. Tell us before you start if anyone in your group is not comfortable in open water."},{"h":"Risks of water activities","t":"Water activities carry risks that cannot be fully removed. They include drowning, collision, slips and falls, injury from equipment, marine life, sun exposure, and changing wind, waves and currents. By signing you confirm that you understand these risks and choose to take part."},{"h":"Responsibility and release","t":"To the extent the law allows, you accept the ordinary risks described above and release Aquatic Paradise Rentals, its owners, employees and agents from claims arising from those risks. This does not remove our duty to take reasonable care, and it does not remove any right that the law says cannot be given up. You sign only for yourself, and for any child you are the parent or legal guardian of."},{"h":"Payment and deposit","t":"A deposit of 25% may be requested to hold your booking. Full payment is due before the equipment is handed over. We accept only the payment methods shown on your booking."},{"h":"If you cancel","t":"You may cancel free of charge up to 2 hours before your start time, and any deposit is refunded in full. If you cancel within 2 hours of your start time, we may charge up to 50% of the rental price."},{"h":"Weather","t":"If we cancel because the wind, weather or sea is unsafe, you choose a free rebooking or a full refund of what you paid."},{"h":"Early and late returns","t":"No refund is given if you choose to finish early. If you keep the equipment past your return time without agreement, we may charge the standard hourly rate for the extra time."},{"h":"Looking after the equipment","t":"You are responsible for the equipment from handover until collection. Keep it out of direct sun when it is not in use, do not lend it to anyone outside your group, and tell us straight away if something is wrong. You may be charged a reasonable amount for loss, theft, missing accessories or damage beyond normal wear and tear."},{"h":"How damage is assessed","t":"We record the condition of the equipment with photos at handover and at collection. If we believe something was damaged or lost, we show you the evidence and how the amount was worked out before any charge is made. You may give us your side first."},{"h":"Your information","t":"We use your details to run your rental and keep safety records, as explained in our Privacy Notice."},{"h":"Law and disagreements","t":"This agreement is governed by the laws of St. Vincent and the Grenadines. Please contact us first so we can try to put things right."}],"acks":{"agreement":"I have read and accept the rental agreement.","risks":"I understand the inherent risks associated with the activity.","safety":"I agree to follow the applicable safety instructions.","accurate":"I confirm that the information I provided is accurate.","esign":"I agree to sign this agreement electronically."}},"policy":{"depositPct":25,"depositMinXCD":20,"freeCancelHours":2,"lateCancelMaxPct":50,"weatherChoice":"free rebooking or full refund","earlyReturnRefund":false,"lateReturnBasis":"standard hourly rate","paymentMethods":["bank"],"fullPaymentBeforeHandover":true},"note":"Proposed wording. DRAFT: needs review by a lawyer in St. Vincent and the Grenadines, then owner approval. Not shown to guests."}};
+// <<< AGREEMENT SEED
+
+var CC_SHEETS = {
+  AGREEMENT_VERSIONS: ['id', 'version', 'status', 'contentJson', 'policyJson', 'hash', 'note', 'legalStatus', 'legalReviewer', 'legalCredential', 'legalNote', 'legalAt', 'createdAt', 'approvedAt', 'publishedAt', 'effectiveAt', 'archivedAt'],
+  AGREEMENT_TRANSLATIONS: ['id', 'versionId', 'lang', 'contentJson', 'hash', 'status', 'reviewer', 'reviewedAt', 'createdAt'],
+  AGREEMENT_ACCEPTANCES: ['id', 'ref', 'role', 'participantId', 'name', 'signsFor', 'versionId', 'version', 'lang', 'textHash', 'acksJson', 'signatureType', 'signatureUrl', 'typedSignature', 'signedAt', 'receivedAt', 'channel', 'prevHash', 'recordHash'],
+  PARTICIPANTS: ['id', 'ref', 'kind', 'name', 'status', 'acceptanceId', 'createdAt', 'expiresAt'],
+  COMPLIANCE_LOG: ['id', 'ref', 'item', 'value', 'by', 'role', 'note', 'clientAt', 'receivedAt'],
+  RENTAL_RECORDS: ['id', 'ref', 'type', 'dataJson', 'fileUrl', 'by', 'role', 'clientAt', 'receivedAt'],
+  PAYMENTS: ['id', 'ref', 'kind', 'amount', 'method', 'note', 'by', 'at'],
+  INCIDENTS: ['id', 'ref', 'type', 'status', 'details', 'proposedXcd', 'decidedXcd', 'decisionNote', 'by', 'at', 'decidedAt']
+};
+var CC_SIGNATURE_MAX = MAX_SIGNATURE_BASE64_LEN;
+var CC_PHOTO_FOLDER = 'APR Condition Photos';
+var CC_DOC_LINK_DAYS = 90;
+var CC_ACKS = ['agreement', 'risks', 'safety', 'accurate', 'esign'];
+var CC_MAX_PEOPLE = 20;
+
+function _ccSheet(name) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange('A:Z').setNumberFormat('@'); // plain text, so Sheets never turns a hash or version into a number
+    sh.appendRow(CC_SHEETS[name]);
+    sh.getRange('1:1').setFontWeight('bold');
+  }
+  return sh;
+}
+function _ccRows(name, test) {
+  var data = _ccSheet(name).getDataRange().getValues(), head = data[0] || [], out = [];
+  for (var i = 1; i < data.length; i++) {
+    var o = { _row: i + 1 };
+    for (var c = 0; c < head.length; c++) o[head[c]] = data[i][c] instanceof Date ? data[i][c].toISOString() : (data[i][c] === undefined || data[i][c] === null ? '' : data[i][c]);
+    if (o.id && (!test || test(o))) out.push(o);
+  }
+  return out;
+}
+// Guest text can't become a spreadsheet formula, but the exact text is what gets hashed.
+function _ccAdd(name, obj) {
+  _ccSheet(name).appendRow(CC_SHEETS[name].map(function (f) { var v = obj[f]; return v === undefined || v === null ? '' : (typeof v === 'string' && /^\s*[=+\-@\t]/.test(v) ? "'" + v : v); }));
+  return obj;
+}
+function _ccSet(name, row, changes) {
+  var sh = _ccSheet(name);
+  Object.keys(changes).forEach(function (f) { sh.getRange(row, CC_SHEETS[name].indexOf(f) + 1).setValue(changes[f]); });
+}
+function _ccId(prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20); }
+function _ccText(v, max) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 200); }
+function _ccUnquote(v) { return String(v).replace(/^'(?=\s*[=+\-@\t])/, ''); }
+function _ccEid(v) { return typeof v === 'string' && /^[A-Za-z0-9_-]{8,60}$/.test(v) ? v : ''; }
+function _ccSha(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+function _ccJson(s, fallback) { try { return s ? JSON.parse(_ccUnquote(s)) : fallback; } catch (e) { return fallback; } }
+function _ccLock(fn) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return { ok: false, error: 'Busy, please try again' }; }
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+// ── Private links (agreement copy, individual waivers) ──
+// Signed with a secret kept in Script Properties. The link itself carries its
+// expiry, so a changed or old link is refused.
+function _ccSecret() {
+  var props = PropertiesService.getScriptProperties(), s = props.getProperty('APR_DOC_SECRET');
+  if (!s) { s = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); props.setProperty('APR_DOC_SECRET', s); }
+  return s;
+}
+function _ccLinkKey(kind, id, exp) { return _hmacHex(_ccSecret(), [kind, id, String(exp)]); }
+function _ccLinkOk(kind, id, exp, key) {
+  if (!id || !/^\d{9,12}$/.test(String(exp))) return 'bad';
+  if (!_safeEqual(_ccLinkKey(kind, id, exp), key)) return 'bad';
+  return Number(exp) * 1000 < Date.now() ? 'expired' : 'ok';
+}
+function _ccDocUrl(ref) {
+  var exp = Math.floor(Date.now() / 1000) + CC_DOC_LINK_DAYS * 86400;
+  return SITE_URL.replace(/\/$/, '') + '/agreement.html#d=' + encodeURIComponent(ref) + '&e=' + exp + '&k=' + _ccLinkKey('doc', ref, exp);
+}
+function _ccWaiverUrl(part) {
+  var exp = Math.floor(new Date(part.expiresAt).getTime() / 1000);
+  return SITE_URL.replace(/\/$/, '') + '/waiver.html#p=' + part.id + '&e=' + exp + '&k=' + _ccLinkKey('waiver', part.id, exp);
+}
+
+// ── Master agreement ──
+function _ccCanon(c) {
+  return [c.title, c.intro].concat(c.clauses.map(function (x) { return x.h + '\n' + x.t; }), CC_ACKS.map(function (k) { return c.acks[k]; })).join('\n\n');
+}
+function _ccCleanContent(c) {
+  if (!c || typeof c !== 'object' || !Array.isArray(c.clauses) || !c.acks) return null;
+  var t = function (v, max) { return String(v || '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, max); };
+  var out = { title: t(c.title, 200), intro: t(c.intro, 1000), clauses: c.clauses.slice(0, 40).map(function (x) { return { h: t(x && x.h, 120), t: t(x && x.t, 3000) }; }).filter(function (x) { return x.h && x.t; }), acks: {} };
+  CC_ACKS.forEach(function (k) { out.acks[k] = t(c.acks[k], 300); });
+  if (!out.title || !out.clauses.length || CC_ACKS.some(function (k) { return !out.acks[k]; })) return null;
+  return JSON.stringify(out).length > 45000 ? null : out;
+}
+function _ccCleanPolicy(p) {
+  p = p || {};
+  var n = function (v, lo, hi) { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? v : null; };
+  var out = { depositPct: n(p.depositPct, 0, 100), depositMinXCD: n(p.depositMinXCD, 0, 1000), freeCancelHours: n(p.freeCancelHours, 0, 168), lateCancelMaxPct: n(p.lateCancelMaxPct, 0, 100),
+    weatherChoice: _ccText(p.weatherChoice, 120), earlyReturnRefund: p.earlyReturnRefund === true, lateReturnBasis: _ccText(p.lateReturnBasis, 120),
+    paymentMethods: (Array.isArray(p.paymentMethods) ? p.paymentMethods : []).filter(function (m) { return PAYMENT_LABELS[m]; }), fullPaymentBeforeHandover: p.fullPaymentBeforeHandover !== false };
+  var bad = Object.keys(out).filter(function (k) { return out[k] === null; });
+  return bad.length || !out.paymentMethods.length ? null : out;
+}
+function _ccVersions() {
+  var rows = _ccRows('AGREEMENT_VERSIONS');
+  if (!rows.length) {
+    [['published', AGREEMENT_SEED.published], ['draft', AGREEMENT_SEED.draft]].forEach(function (x) {
+      var s = x[1], live = x[0] === 'published';
+      _ccAdd('AGREEMENT_VERSIONS', { id: s.id, version: s.version, status: x[0], contentJson: JSON.stringify(s.content), policyJson: JSON.stringify(s.policy), hash: _ccSha(_ccCanon(s.content)), note: s.note,
+        legalStatus: 'not_reviewed', createdAt: new Date().toISOString(), publishedAt: live ? '2026-12-25T00:00:00.000Z' : '', effectiveAt: live ? '2026-01-01T00:00:00.000Z' : '' });
+    });
+    rows = _ccRows('AGREEMENT_VERSIONS');
+  }
+  return rows.map(function (r) { r.content = _ccJson(r.contentJson, null); r.policy = _ccJson(r.policyJson, {}); return r; });
+}
+function _ccCurrentVersion(versions) {
+  var now = Date.now();
+  return (versions || _ccVersions()).filter(function (v) { return v.status === 'published' && new Date(v.effectiveAt).getTime() <= now; })
+    .sort(function (a, b) { return new Date(b.effectiveAt) - new Date(a.effectiveAt); })[0] || null;
+}
+function _ccTranslation(versionId, lang, onlyApproved) {
+  return _ccRows('AGREEMENT_TRANSLATIONS', function (t) { return t.versionId === versionId && t.lang === lang && (!onlyApproved || t.status === 'approved'); }).pop() || null;
+}
+// Public: the wording guests sign today. Falls back to English unless a reviewed translation exists.
+function getAgreement(p) {
+  try {
+    var v = _ccCurrentVersion(); if (!v) return { ok: false, error: 'No agreement published' };
+    var lang = /^[a-z]{2}$/.test(String(p && p.lang)) ? p.lang : 'en', content = v.content, hash = v.hash, got = 'en';
+    if (lang !== 'en') { var tr = _ccTranslation(v.id, lang, true); if (tr) { content = _ccJson(tr.contentJson, null) || content; hash = tr.hash; got = lang; } }
+    return { ok: true, agreement: { versionId: v.id, version: v.version, lang: got, content: content, policy: v.policy, hash: hash, effectiveAt: v.effectiveAt } };
+  } catch (err) { return _fail('getAgreement', err); }
+}
+
+// Checks one signing. Returns { error } or { version, lang, hash, content }.
+function _ccCheckSigning(a) {
+  if (!a || typeof a !== 'object') return { error: 'The agreement was not signed' };
+  if (_ccText(a.name, 120).length < 3) return { error: 'Enter your full legal name' };
+  var missing = CC_ACKS.filter(function (k) { return !a.acks || a.acks[k] !== true; });
+  if (missing.length) return { error: 'Please tick every box in the agreement' };
+  var drawn = typeof a.signatureBase64 === 'string' && a.signatureBase64.length > 100, typed = _ccText(a.typedSignature, 200);
+  if (!drawn && typed.length < 3) return { error: 'A signature is required' };
+  if (drawn && a.signatureBase64.length > CC_SIGNATURE_MAX) return { error: 'Signature image is too large' };
+  var v = _ccVersions().filter(function (x) { return x.id === a.versionId && x.publishedAt; })[0];
+  if (!v) return { error: 'This agreement version is not valid. Please reload the page.' };
+  var lang = 'en', content = v.content, hash = v.hash;
+  if (a.lang && a.lang !== 'en') {
+    var tr = _ccRows('AGREEMENT_TRANSLATIONS', function (t) { return t.versionId === v.id && t.lang === a.lang && t.hash === a.hash && t.status === 'approved'; })[0];
+    if (tr) { lang = a.lang; hash = tr.hash; }
+  }
+  if (a.hash !== hash) return { error: 'The agreement was updated. Please reload the page and read it again.' };
+  return { v: v, lang: lang, hash: hash, drawn: drawn, typed: typed };
+}
+var CC_CHAIN_FIELDS = ['id', 'ref', 'role', 'participantId', 'name', 'signsFor', 'versionId', 'version', 'lang', 'textHash', 'acksJson', 'signatureType', 'signatureUrl', 'typedSignature', 'signedAt', 'receivedAt', 'channel', 'prevHash'];
+function _ccRecordHash(r) { return _ccSha(CC_CHAIN_FIELDS.map(function (f) { return _ccUnquote(r[f] === undefined ? '' : r[f]); }).join('\u241f')); }
+
+// Saves one signature for good. Caller holds the lock.
+function _ccAccept(ref, role, participantId, a, chk, channel) {
+  var id = _ccId('ACC'), url = '';
+  if (chk.drawn) {
+    url = _saveSignature({ ref: ref + '_' + role, signatureBase64: a.signatureBase64, signatureMimeType: a.signatureMimeType || 'image/png' });
+    if (!url) return { ok: false, error: 'Could not save the signature. Please try again.' };
+  }
+  var all = _ccRows('AGREEMENT_ACCEPTANCES'), prev = all.length ? all[all.length - 1].recordHash : 'start';
+  var signedAt = new Date(String(a.signedAt || '')); if (isNaN(signedAt.getTime()) || signedAt.getTime() > Date.now() + 86400000) signedAt = new Date();
+  var rec = { id: id, ref: ref, role: role, participantId: participantId || '', name: _ccText(a.name, 120), signsFor: _ccText(a.signsFor, 400), versionId: chk.v.id, version: chk.v.version, lang: chk.lang, textHash: chk.hash,
+    acksJson: JSON.stringify(a.acks && CC_ACKS.reduce(function (o, k) { o[k] = true; return o; }, a.guardian ? { guardian: true } : {})), signatureType: chk.drawn ? 'drawn' : 'typed', signatureUrl: url, typedSignature: chk.drawn ? '' : chk.typed,
+    signedAt: signedAt.toISOString(), receivedAt: new Date().toISOString(), channel: channel, prevHash: prev };
+  rec.recordHash = _ccRecordHash(rec);
+  _ccAdd('AGREEMENT_ACCEPTANCES', rec);
+  return { ok: true, id: id };
+}
+// Owner tool: recompute every hash. Any edit, deletion or insertion in the middle shows up.
+function ccCheckRecords() {
+  var prev = 'start', bad = [], rows = _ccRows('AGREEMENT_ACCEPTANCES');
+  rows.forEach(function (r) { if (String(r.prevHash) !== prev || _ccRecordHash(r) !== String(r.recordHash)) bad.push({ id: r.id, ref: r.ref, row: r._row }); prev = String(r.recordHash); });
+  return { ok: true, count: rows.length, bad: bad };
+}
+
+// ── Booking submit ──
+// Public bookings can't claim to be ones the owner logged (that skipped the sold-out check).
+function _publicBooking(p) {
+  if (p && typeof p === 'object') { if (p.source === 'WhatsApp') p.source = 'PWA'; p._public = true; }
+  return p;
+}
+function _ccPeople(p) {
+  var list = function (v) { return (Array.isArray(v) ? v : []).slice(0, CC_MAX_PEOPLE).map(function (n) { return _ccText(n, 120); }); };
+  return { adults: list(p.otherAdults), minors: list(p.minors) };
+}
+function _ccCheckBooking(p) {
+  if (!p._public) return null;
+  if (!p.agreement) { // a page opened before this update, or saved offline before it
+    if (p.waiverAccepted !== true) return 'Please accept the rental agreement';
+    if (!p.signatureBase64 && _ccText(p.typedSignature, 200).length < 3 && !/Signed: \S/.test(String(p.notes || ''))) return 'A signature is required';
+    return null;
+  }
+  p.agreement.signatureBase64 = p.signatureBase64; p.agreement.signatureMimeType = p.signatureMimeType; p.agreement.typedSignature = p.typedSignature;
+  var chk = _ccCheckSigning(p.agreement);
+  if (chk.error) return chk.error;
+  var ppl = _ccPeople(p);
+  if (Number(p.kidsCount) > ppl.minors.length) return 'Please list everyone under 18';
+  if (ppl.minors.some(function (n) { return n.length < 2; })) return 'Please add the name of each person under 18';
+  if (p.agreement.guardian && !ppl.minors.length) p.agreement.guardian = null;
+  if (p.agreement.guardian && p.agreement.guardian.consent !== true) return 'Please confirm you are the parent or legal guardian';
+  return null;
+}
+function _ccAfterBooking(p) {
+  if (!p.agreement) return {};
+  return _ccLock(function () {
+    if (_ccRows('AGREEMENT_ACCEPTANCES', function (r) { return r.ref === p.ref; }).length) return {};
+    var chk = _ccCheckSigning(p.agreement); if (chk.error) return { error: chk.error };
+    var w = _bookingWindow(p.datetime, p.duration), ppl = _ccPeople(p), now = new Date().toISOString();
+    var expires = new Date(Math.max(Date.now() + 3600000, w ? w.end : 0)).toISOString(); // waiver links stop working when the rental ends
+    var guardian = p.agreement.guardian, acc = _ccAccept(p.ref, 'lead', '', Object.assign({}, p.agreement, { signsFor: '', guardian: null }), chk, 'website');
+    ppl.adults.forEach(function (n, i) { _ccAdd('PARTICIPANTS', { id: _ccId('PAR'), ref: p.ref, kind: 'adult', name: n || 'Adult ' + (i + 2), status: 'pending', createdAt: now, expiresAt: expires }); });
+    var gAcc = null;
+    if (guardian && ppl.minors.length) {
+      gAcc = _ccAccept(p.ref, 'guardian', '', Object.assign({}, p.agreement, { guardian: true, signsFor: ppl.minors.join(', ') + ' (' + _ccText(guardian.relationship, 40) + ')' }), chk, 'website');
+    }
+    ppl.minors.forEach(function (n) { _ccAdd('PARTICIPANTS', { id: _ccId('PAR'), ref: p.ref, kind: 'minor', name: n, status: gAcc && gAcc.ok ? 'signed' : 'pending', acceptanceId: gAcc && gAcc.ok ? gAcc.id : '', createdAt: now, expiresAt: expires }); });
+    return { signed: acc.ok, error: acc.ok ? '' : acc.error, agreementUrl: acc.ok ? _ccDocUrl(p.ref) : '', waivers: _ccWaiverLinks(p.ref) };
+  });
+}
+function _ccWaiverLinks(ref, parts) {
+  return (parts || _ccRows('PARTICIPANTS', function (r) { return r.ref === ref; })).filter(function (r) { return r.status === 'pending'; })
+    .map(function (r) { return { id: r.id, kind: r.kind, name: _ccUnquote(r.name), url: _ccWaiverUrl(r) }; });
+}
+
+// ── Individual waiver page ──
+function _ccParticipant(p) {
+  var state = _ccLinkOk('waiver', String(p.id || ''), p.exp, p.key);
+  if (state !== 'ok') return { error: state === 'expired' ? 'This waiver link has expired. Please ask our team for a new one.' : 'This waiver link is not valid.' };
+  var row = _ccRows('PARTICIPANTS', function (r) { return r.id === p.id; })[0];
+  if (!row || row.status === 'removed') return { error: 'This waiver link is not valid.' };
+  var b = _findBooking(row.ref);
+  if (!b || _isCancelled(b.status)) return { error: 'This booking is no longer active.' };
+  return { row: row, b: b };
+}
+function ccWaiver(p) {
+  var x = _ccParticipant(p); if (x.error) return { ok: false, error: x.error };
+  var ag = getAgreement(p); if (!ag.ok) return ag;
+  // Only what this person needs: no phone, email, price or other people's names.
+  return { ok: true, agreement: ag.agreement, waiver: { kind: x.row.kind, name: _ccUnquote(x.row.name), signed: x.row.status === 'signed', ref: x.row.ref, gear: String(x.b.gear), datetime: _ccWhen(x.b.datetime), duration: String(x.b.duration), beach: _beachOf(x.b) } };
+}
+function ccWaiverSign(p, channel) {
+  var chk = _ccCheckSigning(p.agreement); if (chk.error) return { ok: false, error: chk.error };
+  return _ccLock(function () {
+    var x = _ccParticipant(p); if (x.error) return { ok: false, error: x.error };
+    if (x.row.status === 'signed') return { ok: true, already: true };
+    var a = p.agreement, minor = x.row.kind === 'minor';
+    if (minor && !(a.guardian && a.guardian.consent === true && _ccText(a.guardian.relationship, 40))) return { ok: false, error: 'A parent or legal guardian must confirm and sign' };
+    var acc = _ccAccept(x.row.ref, minor ? 'guardian' : 'adult', x.row.id, Object.assign({}, a, { signsFor: minor ? _ccUnquote(x.row.name) + ' (' + _ccText(a.guardian.relationship, 40) + ')' : '', guardian: minor }), chk, channel || 'waiver link');
+    if (!acc.ok) return acc;
+    var changes = { status: 'signed', acceptanceId: acc.id }; if (!minor) changes.name = _safe(_ccText(a.name, 120));
+    _ccSet('PARTICIPANTS', x.row._row, changes);
+    return { ok: true };
+  });
+}
+// The guest signs on the staff phone: covers bookings taken on WhatsApp or before this system.
+function ccSignLead(p, who) {
+  var chk = _ccCheckSigning(p.agreement); if (chk.error) return { ok: false, error: chk.error };
+  return _ccLock(function () {
+    var b = _findBooking(p.ref); if (!b) return { ok: false, error: 'Booking not found' };
+    if (_ccRows('AGREEMENT_ACCEPTANCES', function (r) { return r.ref === p.ref && r.role === 'lead'; }).length) return { ok: true, already: true };
+    var acc = _ccAccept(p.ref, 'lead', '', Object.assign({}, p.agreement, { signsFor: '', guardian: null }), chk, 'staff phone (' + who.by + ')');
+    return acc.ok ? { ok: true } : acc;
+  });
+}
+function ccAddParticipant(p, who) {
+  return _ccLock(function () {
+    var b = _findBooking(p.ref); if (!b) return { ok: false, error: 'Booking not found' };
+    var name = _ccText(p.name, 120); if (name.length < 2) return { ok: false, error: 'Enter a name' };
+    var eid = _ccEid(p.eid), id = eid ? 'PAR-' + eid : _ccId('PAR');
+    if (_ccRows('PARTICIPANTS', function (r) { return r.id === id; }).length) return { ok: true, duplicate: true };
+    if (_ccRows('PARTICIPANTS', function (r) { return r.ref === p.ref; }).length >= CC_MAX_PEOPLE * 2) return { ok: false, error: 'Too many people on this booking' };
+    var w = _bookingWindow(b.datetime, b.duration);
+    _ccAdd('PARTICIPANTS', { id: id, ref: p.ref, kind: p.kind === 'minor' ? 'minor' : 'adult', name: name, status: 'pending', createdAt: new Date().toISOString(), expiresAt: new Date(Math.max(Date.now() + 3600000, w ? w.end : 0)).toISOString() });
+    _ccLog(p.ref, 'participant_added', name, who);
+    return { ok: true, id: id };
+  });
+}
+function ccRemoveParticipant(p, who) { // someone on the list isn't coming; kept in the sheet, marked removed
+  var row = _ccRows('PARTICIPANTS', function (r) { return r.id === p.id && r.ref === p.ref; })[0];
+  if (!row) return { ok: false, error: 'Person not found' };
+  if (row.status === 'signed') return { ok: false, error: 'This person has already signed' };
+  if (_ccText(p.note, 300).length < 5) return { ok: false, error: 'Say why this person is being removed' };
+  _ccSet('PARTICIPANTS', row._row, { status: 'removed' });
+  _ccLog(p.ref, 'participant_removed', _ccUnquote(row.name), Object.assign({ note: p.note }, who));
+  return { ok: true };
+}
+
+// ── Release checklist ──
+var CC_ITEMS = [ // key, label, manual tick?, needed before: 'leave' (driver sets off) or 'handover'
+  ['booking_confirmed', 'Booking confirmed', false, 'leave'],
+  ['inventory_allocated', 'Inventory allocated', true, 'leave'],
+  ['equipment_inspected', 'Equipment inspected', true, 'leave'],
+  ['payment', 'Payment requirement satisfied', false, 'handover'],
+  ['agreement_signed', 'Rental agreement signed', false, 'handover'],
+  ['adult_waivers', 'Adult participant waivers completed', false, 'handover'],
+  ['guardian_consent', 'Guardian consent completed', false, 'handover'],
+  ['weather_ok', 'Weather conditions approved', true, 'handover'],
+  ['life_jackets', 'Life jackets issued and checked', true, 'handover'],
+  ['safety_briefing', 'Safety briefing completed', true, 'handover'],
+  ['delivery_ack', 'Delivery acknowledged', false, 'after'],
+  ['return_inspected', 'Return inspection completed', false, 'after']
+];
+var CC_EXCEPTION_ITEMS = ['payment', 'inventory_allocated']; // the owner may excuse these; never a safety or signature item
+var CC_GEAR_CATEGORY = { SUP: 'paddle-board', KAY: 'kayak', KAY2: 'kayak', SNK: 'snorkel-set', FLT: 'floater', FLC: 'floater' };
+
+function _ccLog(ref, item, value, who) {
+  var id = _ccEid(who.eid) ? 'LOG-' + who.eid : _ccId('LOG');
+  if (_ccEid(who.eid) && _ccRows('COMPLIANCE_LOG', function (r) { return r.id === id; }).length) return { duplicate: true };
+  _ccAdd('COMPLIANCE_LOG', { id: id, ref: ref, item: item, value: value, by: who.by, role: who.role, note: _ccText(who.note, 500), clientAt: who.at || '', receivedAt: new Date().toISOString() });
+  return {};
+}
+function _ccLoad(refs) { // reads each sheet once, for one booking or many
+  var pick = refs ? function (r) { return refs[r.ref]; } : null, group = function (rows) { var o = {}; rows.forEach(function (r) { (o[r.ref] = o[r.ref] || []).push(r); }); return o; };
+  return { log: group(_ccRows('COMPLIANCE_LOG', pick)), acc: group(_ccRows('AGREEMENT_ACCEPTANCES', pick)), par: group(_ccRows('PARTICIPANTS', pick)), pay: group(_ccRows('PAYMENTS', pick)), rec: group(_ccRows('RENTAL_RECORDS', pick)), inc: group(_ccRows('INCIDENTS', pick)) };
+}
+function _ccPaid(b, pays) {
+  var paid = String(b.depositStatus) === 'received' ? Number(b.depositAmount) || 0 : 0, refunded = 0, charges = 0;
+  (pays || []).forEach(function (x) { var a = Number(x.amount) || 0; if (x.kind === 'refund') refunded += a; else if (x.kind === 'charge') charges += a; else paid += a; });
+  var total = Number(b.total) || 0;
+  return { total: total, paid: paid, refunded: refunded, charges: charges, due: Math.max(0, Math.round((total - paid) * 100) / 100),
+    status: refunded > 0 && refunded >= paid ? 'refunded' : paid >= total - 0.005 ? 'paid' : paid > 0 ? 'part_paid' : 'unpaid' };
+}
+function _ccState(b, d) {
+  var ref = String(b.ref), log = d.log[ref] || [], last = {}, acc = d.acc[ref] || [], par = (d.par[ref] || []).filter(function (x) { return x.status !== 'removed'; }), rec = d.rec[ref] || [];
+  log.forEach(function (l) { last[l.item] = l; }); // sheet order is arrival order, so the newest wins
+  var status = _ccStatus(b.status), money = _ccPaid(b, d.pay[ref]), demand = _gearDemand(b.gear);
+  var adults = par.filter(function (x) { return x.kind === 'adult'; }), minors = par.filter(function (x) { return x.kind === 'minor'; });
+  var signed = function (list) { return list.filter(function (x) { return x.status === 'signed'; }).length; };
+  var lead = acc.filter(function (a) { return a.role === 'lead'; })[0];
+  // Group size on the booking says how many people to expect, so nobody is quietly left off.
+  var group = parseInt(b.groupSize, 10) || 1, listed = 1 + adults.length + minors.length, missingPeople = Math.max(0, group - listed) + Math.max(0, (Number(b.kidsCount) || 0) - minors.length > 0 && listed >= group ? (Number(b.kidsCount) || 0) - minors.length : 0);
+  if (last.group_confirmed && Number(last.group_confirmed.value) === listed) missingPeople = 0;
+  var has = function (t) { return rec.filter(function (r) { return r.type === t; }).pop(); };
+  var hand = has('handover'), ret = has('return');
+  var auto = {
+    booking_confirmed: [['pending', 'awaiting_payment', 'cancelled', 'refunded'].indexOf(status) === -1, ''],
+    payment: [money.status === 'paid', money.status === 'paid' ? '' : 'Not fully paid'],
+    agreement_signed: [!!lead, lead ? 'Signed ' + lead.version : 'Not signed on the current system'],
+    adult_waivers: [signed(adults) === adults.length && !missingPeople, missingPeople ? missingPeople + ' more ' + (missingPeople === 1 ? 'person' : 'people') + ' to add' : adults.length ? signed(adults) + ' of ' + adults.length + ' signed' : 'No other adults'],
+    guardian_consent: [signed(minors) === minors.length && (Number(b.kidsCount) || 0) <= minors.length, minors.length ? signed(minors) + ' of ' + minors.length + ' covered' : (Number(b.kidsCount) || 0) ? 'Add each person under 18' : 'No one under 18'],
+    delivery_ack: [!!hand, ''], return_inspected: [!!ret, '']
+  };
+  var items = CC_ITEMS.map(function (it) {
+    var k = it[0], l = last[k], x = last['exception_' + k], o = { key: k, label: it[1], manual: it[2], stage: it[3], done: false, note: '', by: '', at: '' };
+    if (it[2]) { o.done = !!l && l.value === 'yes'; if (l) { o.by = l.by; o.at = l.clientAt || l.receivedAt; o.note = _ccUnquote(l.note); } }
+    else { o.done = auto[k][0]; o.note = auto[k][1]; if (k === 'delivery_ack' && hand) { o.by = hand.by; o.at = hand.clientAt || hand.receivedAt; } if (k === 'return_inspected' && ret) { o.by = ret.by; o.at = ret.clientAt || ret.receivedAt; } if (k === 'agreement_signed' && lead) o.at = lead.signedAt; }
+    if (k === 'life_jackets' && !demand.LJ) { o.done = true; o.na = true; o.note = 'No water gear on this booking'; }
+    if (!o.done && x && x.value === 'yes' && CC_EXCEPTION_ITEMS.indexOf(k) !== -1) { o.done = true; o.exception = true; o.note = 'Owner exception: ' + _ccUnquote(x.note); o.by = x.by; o.at = x.receivedAt; }
+    return o;
+  });
+  var short = function (stages) { return items.filter(function (i) { return stages.indexOf(i.stage) !== -1 && !i.done; }).map(function (i) { return i.label; }); };
+  return { status: status, items: items, codes: last.codes ? String(_ccUnquote(last.codes.value)).split(',').filter(Boolean) : [], needLeave: short(['leave']), needHandover: short(['leave', 'handover']), money: money, lead: lead, adults: adults, minors: minors,
+    handover: hand ? _ccJson(hand.dataJson, {}) : null, ret: ret ? _ccJson(ret.dataJson, {}) : null, photos: rec.filter(function (r) { return r.type === 'photo'; }) };
+}
+function _ccStatus(v) { var s = String(v || '').trim(); return !s || s === 'N/A' ? 'pending' : s; }
+function _isCancelled(v) { var s = _ccStatus(v); return s === 'cancelled' || s === 'refunded'; }
+function _ccWhen(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm") : String(v || ''); }
+function _ccOne(ref) { var b = _findBooking(ref); if (!b) return null; var r = {}; r[ref] = true; return { b: b, st: _ccState(b, _ccLoad(r)) }; }
+
+// Which status may follow which. Gear stays reserved until it is back and cleared.
+var CC_NEXT = {
+  pending: ['awaiting_payment', 'confirmed', 'cancelled'], awaiting_payment: ['pending', 'confirmed', 'cancelled'], confirmed: ['awaiting_payment', 'ready', 'delivering', 'cancelled'],
+  ready: ['confirmed', 'delivering', 'cancelled'], delivering: ['ready', 'cancelled'], active: ['collecting'], collecting: ['active'], returned: ['done'], done: [], cancelled: ['pending'], refunded: []
+};
+function _ccStatusError(ref, was, to, owner) {
+  if (was === to) return '';
+  if (to === 'active') return 'Use Hand over in the rental checklist, so the condition and the guest are recorded.';
+  if (to === 'returned') return 'Use Return in the rental checklist, so the inspection is recorded.';
+  if (to === 'done' && was !== 'returned') return 'A rental is completed after the return inspection. Open the rental checklist.';
+  if (to === 'refunded') return 'Record the refund under Payments. The status changes by itself.';
+  if ((CC_NEXT[was] || []).indexOf(to) === -1) return 'A booking can\'t go from ' + was + ' to ' + to + '.';
+  if (!owner && (to === 'cancelled' || was === 'cancelled')) return 'Only the owner can cancel or reopen a booking.';
+  if (to === 'ready' || to === 'delivering' || to === 'done') {
+    var x = _ccOne(ref); if (!x) return 'Booking not found';
+    if (to === 'done') return x.st.ret && x.st.ret.cleared ? '' : 'The gear has not been cleared for the next rental yet.';
+    var need = x.st.needLeave.filter(function (n) { return n !== 'Booking confirmed'; });
+    if (need.length) return 'Still needed: ' + need.join(', ');
+  }
+  return '';
+}
+function _ccSetStatus(ref, status) {
+  var sh = _sheet(), data = sh.getDataRange().getValues(), h = data[0], r = h.indexOf('ref'), s = h.indexOf('status');
+  for (var i = 1; i < data.length; i++) if (String(data[i][r]) === String(ref)) { sh.getRange(i + 1, s + 1).setValue(status); return true; }
+  return false;
+}
+
+function ccCheck(p, who) {
+  var item = CC_ITEMS.filter(function (i) { return i[0] === p.item && i[2]; })[0];
+  if (p.item !== 'group_confirmed' && !item) return { ok: false, error: 'This item can\'t be ticked by hand' };
+  var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+  if (['active', 'collecting', 'returned', 'done', 'cancelled', 'refunded'].indexOf(x.st.status) !== -1) return { ok: false, error: 'The checklist is closed for this booking' };
+  var on = p.done === true;
+  if (on && p.item === 'weather_ok') {
+    var w = getWeather();
+    if (w && w.status === 'unsafe') return { ok: false, error: 'The latest weather check says conditions are unsafe. Do not release the gear.' };
+  }
+  if (on && p.item === 'inventory_allocated') { var gap = _ccAllocationGap(x.b, x.st.codes); if (gap) return { ok: false, error: gap }; }
+  if (p.item === 'group_confirmed') { // "that's everyone": group on the beach is smaller than on the booking
+    if (_ccText(p.note, 300).length < 5) return { ok: false, error: 'Say why the group size changed' };
+    if ((Number(x.b.kidsCount) || 0) > x.st.minors.length) return { ok: false, error: 'Add each person under 18 first' };
+    _ccLog(p.ref, 'group_confirmed', String(1 + x.st.adults.length + x.st.minors.length), who); return { ok: true };
+  }
+  var r = _ccLog(p.ref, p.item, on ? 'yes' : 'no', who);
+  return { ok: true, duplicate: !!r.duplicate };
+}
+function ccException(p, who) { // owner only
+  if (CC_EXCEPTION_ITEMS.indexOf(p.item) === -1) return { ok: false, error: 'Safety and signature items can\'t be skipped by anyone' };
+  if (_ccText(p.note, 500).length < 10) return { ok: false, error: 'Write the reason (at least 10 characters)' };
+  if (!_findBooking(p.ref)) return { ok: false, error: 'Booking not found' };
+  _ccLog(p.ref, 'exception_' + p.item, p.on === false ? 'no' : 'yes', who);
+  return { ok: true };
+}
+// Codes must exist, be free, and cover the gear. Types with no coded units on file can be counted by hand.
+function _ccAllocationGap(b, codes) {
+  var demand = _parseGearQty(b.gear), need = {}, inv = getInventory(), have = {};
+  Object.keys(demand).forEach(function (k) { var c = CC_GEAR_CATEGORY[k]; if (c) need[c] = (need[c] || 0) + demand[k]; });
+  inv.forEach(function (i) { if (codes.indexOf(String(i.label)) !== -1) have[i.category] = (have[i.category] || 0) + 1; });
+  var out = Object.keys(need).filter(function (c) { return inv.some(function (i) { return i.category === c; }) && (have[c] || 0) < need[c]; })
+    .map(function (c) { return (need[c] - (have[c] || 0)) + ' more ' + c.replace('-', ' ') + ' code' + (need[c] - (have[c] || 0) === 1 ? '' : 's'); });
+  return out.length ? 'Scan or type ' + out.join(' and ') : '';
+}
+function ccAllocate(p, who) {
+  return _ccLock(function () {
+    var b = _findBooking(p.ref); if (!b) return { ok: false, error: 'Booking not found' };
+    if (['pending', 'awaiting_payment', 'confirmed', 'ready', 'delivering'].indexOf(_ccStatus(b.status)) === -1) return { ok: false, error: 'The gear for this booking can\'t be changed now' };
+    var codes = [], seen = {}; (Array.isArray(p.codes) ? p.codes : []).slice(0, 60).forEach(function (c) { c = _ccText(c, 50).toUpperCase(); if (c && !seen[c]) { seen[c] = 1; codes.push(c); } });
+    var inv = {}; getInventory().forEach(function (i) { inv[String(i.label).toUpperCase()] = i; });
+    var d = _ccLoad(null), w = _bookingWindow(b.datetime, b.duration), data = _sheet().getDataRange().getValues(), h = data[0];
+    for (var c = 0; c < codes.length; c++) {
+      var it = inv[codes[c]]; if (!it) return { ok: false, error: codes[c] + ' is not in the inventory' };
+      if (it.status === 'maintenance') return { ok: false, error: codes[c] + ' is under maintenance' };
+    }
+    for (var i = 1; i < data.length; i++) {
+      var o = {}; ['ref', 'status', 'datetime', 'duration'].forEach(function (f) { o[f] = data[i][h.indexOf(f)]; });
+      if (String(o.ref) === String(p.ref) || ACTIVE_BOOKING_STATUSES.indexOf(_ccStatus(o.status)) === -1) continue;
+      var ow = _heldWindow(o.datetime, o.duration, _ccStatus(o.status)), ol = (d.log[o.ref] || []).filter(function (l) { return l.item === 'codes'; }).pop();
+      if (!ol || !ow || !w || !(ow.start < w.end && w.start < ow.end)) continue;
+      var clash = String(_ccUnquote(ol.value)).toUpperCase().split(',').filter(function (x) { return seen[x]; });
+      if (clash.length) return { ok: false, error: clash.join(', ') + ' is already on booking ' + o.ref };
+    }
+    _ccLog(p.ref, 'codes', codes.map(function (x) { return inv[x].label; }).join(','), who);
+    var gap = _ccAllocationGap(b, codes.map(function (x) { return String(inv[x].label); }));
+    _ccLog(p.ref, 'inventory_allocated', gap ? 'no' : 'yes', { by: who.by, role: who.role, note: gap || codes.join(', '), at: who.at });
+    return { ok: true, gap: gap };
+  });
+}
+function _ccInventoryStatus(codes, status, note) {
+  var sh = _inventorySheet(), data = sh.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) if (codes.indexOf(String(data[i][1])) !== -1) { sh.getRange(i + 1, 4).setValue(status); if (note) sh.getRange(i + 1, 5).setValue(_safe(note)); }
+}
+
+// ── Photos, handover, return ──
+var CC_STAGES = ['before', 'handover', 'return', 'damage'];
+function ccPhoto(p, who) {
+  if (CC_STAGES.indexOf(p.stage) === -1) return { ok: false, error: 'Unknown photo type' };
+  if (!_findBooking(p.ref)) return { ok: false, error: 'Booking not found' };
+  var eid = _ccEid(p.eid); if (!eid) return { ok: false, error: 'Missing photo id' };
+  var id = 'REC-' + eid; if (_ccRows('RENTAL_RECORDS', function (r) { return r.id === id; }).length) return { ok: true, duplicate: true };
+  var b64 = String(p.photoBase64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64 || b64.length > MAX_DELIVERY_PHOTO_BASE64_LEN) return { ok: false, error: b64 ? 'Photo is too large' : 'No photo' };
+  var bytes; try { bytes = Utilities.base64Decode(b64); } catch (e) { return { ok: false, error: 'Could not read the photo' }; }
+  var jpg = (bytes[0] & 255) === 255 && (bytes[1] & 255) === 216, png = (bytes[0] & 255) === 137 && bytes[1] === 80, webp = bytes[0] === 82 && bytes[8] === 87;
+  if (!jpg && !png && !webp) return { ok: false, error: 'That file is not a photo' };
+  var folders = DriveApp.getFoldersByName(CC_PHOTO_FOLDER), folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(CC_PHOTO_FOLDER);
+  var url = folder.createFile(Utilities.newBlob(bytes, jpg ? 'image/jpeg' : png ? 'image/png' : 'image/webp', p.stage + '_' + String(p.ref).replace(/[^\w-]/g, '') + '_' + Date.now() + (jpg ? '.jpg' : png ? '.png' : '.webp'))).getUrl(); // stays private
+  _ccAdd('RENTAL_RECORDS', { id: id, ref: p.ref, type: 'photo', dataJson: JSON.stringify({ stage: p.stage }), fileUrl: url, by: who.by, role: who.role, clientAt: who.at, receivedAt: new Date().toISOString() });
+  return { ok: true };
+}
+function ccPhotoView(p) { // owner only
+  var r = _ccRows('RENTAL_RECORDS', function (x) { return x.id === p.id && x.type === 'photo'; })[0], m = r && String(r.fileUrl).match(/\/d\/([\w-]+)/);
+  if (!m) return { ok: false, error: 'Photo not found' };
+  var blob = DriveApp.getFileById(m[1]).getBlob();
+  return { ok: true, mimeType: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
+}
+function ccHandover(p, who) {
+  return _ccLock(function () {
+    var eid = _ccEid(p.eid); if (!eid) return { ok: false, error: 'Missing record id' };
+    if (_ccRows('RENTAL_RECORDS', function (r) { return r.id === 'REC-' + eid; }).length) return { ok: true, duplicate: true };
+    var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+    if (x.st.status !== 'delivering' && x.st.status !== 'ready') return { ok: false, error: 'Start the delivery first' };
+    if (x.st.needHandover.length) return { ok: false, error: 'Do not release the gear. Still needed: ' + x.st.needHandover.join(', ') };
+    var place = _ccText(p.place, 200), bounds = _ccText(p.boundaries, 300), guest = _ccText(p.guestName, 120);
+    if (!place) return { ok: false, error: 'Where was the gear handed over?' };
+    if (!bounds) return { ok: false, error: 'Write the area the guest was told to stay in' };
+    if (guest.length < 3 || p.guestConfirms !== true) return { ok: false, error: 'The guest must confirm they received the gear' };
+    var at = new Date(who.at || Date.now()), exp = new Date(at.getTime() + _durationMinutes(x.b.duration) * 60000), w = _bookingWindow(x.b.datetime, x.b.duration);
+    if (w && exp.getTime() < w.end) exp = new Date(w.end); // a late delivery never shortens the guest's time
+    var data = { deliveredAt: at.toISOString(), place: place, boundaries: bounds, codes: x.st.codes, guestName: guest, expectedReturn: exp.toISOString(), existingDamage: _ccText(p.existingDamage, 500) };
+    _ccAdd('RENTAL_RECORDS', { id: 'REC-' + eid, ref: p.ref, type: 'handover', dataJson: JSON.stringify(data), by: who.by, role: who.role, clientAt: who.at, receivedAt: new Date().toISOString() });
+    _ccInventoryStatus(x.st.codes, 'in-use');
+    _ccSetStatus(p.ref, 'active'); _ccLog(p.ref, 'status', 'active', { by: who.by, role: who.role });
+    return { ok: true, expectedReturn: data.expectedReturn };
+  });
+}
+function ccReturn(p, who) {
+  return _ccLock(function () {
+    var eid = _ccEid(p.eid); if (!eid) return { ok: false, error: 'Missing record id' };
+    if (_ccRows('RENTAL_RECORDS', function (r) { return r.id === 'REC-' + eid; }).length) return { ok: true, duplicate: true };
+    var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+    if (x.st.status !== 'active' && x.st.status !== 'collecting') return { ok: false, error: 'This rental is not out right now' };
+    if (['good', 'damaged', 'missing'].indexOf(p.condition) === -1) return { ok: false, error: 'Choose the condition of the gear' };
+    var bad = p.condition !== 'good', detail = _ccText(p.details, 1000);
+    if (bad && detail.length < 5) return { ok: false, error: 'Describe what is damaged or missing' };
+    if (bad && !x.st.photos.some(function (r) { return _ccJson(r.dataJson, {}).stage === 'damage'; }) && p.condition === 'damaged') return { ok: false, error: 'Add a damage photo first' };
+    var at = new Date(who.at || Date.now()), exp = x.st.handover ? new Date(x.st.handover.expectedReturn) : null, late = exp ? Math.max(0, Math.round((at - exp) / 60000)) : 0;
+    var badCodes = (Array.isArray(p.badCodes) ? p.badCodes : []).map(function (c) { return _ccText(c, 50); }).filter(function (c) { return x.st.codes.indexOf(c) !== -1; });
+    if (bad && !badCodes.length) badCodes = x.st.codes; // not told which: hold them all back
+    var data = { returnedAt: at.toISOString(), condition: p.condition, details: detail, lateMinutes: late, guestComments: _ccText(p.guestComments, 500), badCodes: badCodes, cleared: !bad };
+    _ccAdd('RENTAL_RECORDS', { id: 'REC-' + eid, ref: p.ref, type: 'return', dataJson: JSON.stringify(data), by: who.by, role: who.role, clientAt: who.at, receivedAt: new Date().toISOString() });
+    _ccInventoryStatus(x.st.codes.filter(function (c) { return !bad || badCodes.indexOf(c) === -1; }), 'available');
+    if (bad) {
+      _ccInventoryStatus(badCodes, 'maintenance', p.ref + ': ' + detail.slice(0, 120));
+      _ccAdd('INCIDENTS', { id: 'INC-' + eid, ref: p.ref, type: p.condition === 'missing' ? 'missing gear' : 'damage', status: 'open', details: detail, by: who.by, at: at.toISOString() });
+      try { _alarm('GEAR ' + p.condition.toUpperCase() + ' ' + p.ref, p.ref + ': ' + detail + '\nReported by ' + who.by + '. Open the CEO Console, Contracts & Compliance, to look at the photos and decide.', true); } catch (e) { _logError('ccReturn.alarm', e); }
+    }
+    if (late >= 15) _ccAdd('INCIDENTS', { id: _ccId('INC'), ref: p.ref, type: 'late return', status: 'open', details: late + ' minutes late', by: who.by, at: at.toISOString() });
+    var next = bad ? 'returned' : 'done';
+    _ccSetStatus(p.ref, next); _ccLog(p.ref, 'status', next, { by: who.by, role: who.role });
+    return { ok: true, lateMinutes: late, status: next };
+  });
+}
+function ccClearReturn(p, who) { // owner: gear counted and usable again (or pulled from stock)
+  var x = _ccOne(p.ref); if (!x || x.st.status !== 'returned') return { ok: false, error: 'Nothing to clear' };
+  _ccSetStatus(p.ref, 'done'); _ccLog(p.ref, 'status', 'done', who);
+  return { ok: true };
+}
+function ccReport(p, who) { // injury, near miss or anything else staff need on record
+  var d = _ccText(p.details, 2000), t = ['injury', 'near miss', 'equipment', 'other'].indexOf(p.type) !== -1 ? p.type : 'other', eid = _ccEid(p.eid), id = eid ? 'INC-' + eid : _ccId('INC');
+  if (d.length < 10) return { ok: false, error: 'Describe what happened' };
+  if (!_findBooking(p.ref)) return { ok: false, error: 'Booking not found' };
+  if (_ccRows('INCIDENTS', function (r) { return r.id === id; }).length) return { ok: true, duplicate: true };
+  _ccAdd('INCIDENTS', { id: id, ref: p.ref, type: t, status: 'open', details: d, by: who.by, at: who.at || new Date().toISOString() });
+  try { _alarm('INCIDENT ' + p.ref, t + ' reported by ' + who.by + ': ' + d, true); } catch (e) { _logError('ccReport.alarm', e); }
+  return { ok: true };
+}
+function ccDecide(p, who) { // owner only: nobody is charged unless the owner says so here
+  var r = _ccRows('INCIDENTS', function (x) { return x.id === p.id; })[0]; if (!r) return { ok: false, error: 'Report not found' };
+  if (r.status !== 'open') return { ok: false, error: 'Already decided' };
+  var note = _ccText(p.note, 500), amount = Number(p.amount) || 0;
+  if (note.length < 5) return { ok: false, error: 'Write how you decided' };
+  if (p.decision === 'charge' && !(amount > 0 && amount <= 100000)) return { ok: false, error: 'Enter the charge in XCD' };
+  if (['charge', 'waive', 'close'].indexOf(p.decision) === -1) return { ok: false, error: 'Choose what to do' };
+  _ccSet('INCIDENTS', r._row, { status: p.decision === 'charge' ? 'charge agreed' : p.decision === 'waive' ? 'waived' : 'closed', decidedXcd: p.decision === 'charge' ? amount : 0, decisionNote: _safe(note), decidedAt: new Date().toISOString() });
+  if (p.decision === 'charge') _ccAdd('PAYMENTS', { id: _ccId('PAY'), ref: r.ref, kind: 'charge', amount: amount, method: '', note: r.type + ': ' + note, by: who.by, at: new Date().toISOString() });
+  _ccLog(r.ref, 'incident_' + p.decision, String(amount), who);
+  return { ok: true };
+}
+
+// ── Payments (one place that says how guests can pay) ──
+var PAYMENT_LABELS = { bank: 'Bank transfer (Bank of St. Vincent & the Grenadines)', cash: 'Cash (XCD or USD)', card: 'Card' };
+function _payMethods() { try { var v = _ccCurrentVersion(); return (v && v.policy.paymentMethods) || ['bank']; } catch (e) { return ['bank']; } }
+function _payLine() {
+  var m = _payMethods(), out = [];
+  if (m.indexOf('bank') !== -1) out.push('by bank transfer: we send the account details on WhatsApp');
+  if (m.indexOf('cash') !== -1) out.push('in cash (XCD or USD)');
+  if (m.indexOf('card') !== -1) out.push('by card');
+  return 'Nothing has been charged. Pay ' + out.join(', or ') + '.';
+}
+function ccPayment(p, who) { // owner only
+  return _ccLock(function () {
+    var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+    var eid = _ccEid(p.eid), id = eid ? 'PAY-' + eid : _ccId('PAY'), amount = Math.round(Number(p.amount) * 100) / 100;
+    if (_ccRows('PAYMENTS', function (r) { return r.id === id; }).length) return { ok: true, duplicate: true };
+    if (!(amount > 0 && amount <= 1000000)) return { ok: false, error: 'Enter an amount greater than zero' };
+    if (['balance', 'refund'].indexOf(p.kind) === -1) return { ok: false, error: 'Choose payment or refund' };
+    if (!PAYMENT_LABELS[p.method]) return { ok: false, error: 'Choose how it was paid' };
+    if (p.kind === 'refund' && amount > x.st.money.paid - x.st.money.refunded + 0.005) return { ok: false, error: 'The refund is more than was paid' };
+    if (p.kind === 'balance' && amount > x.st.money.due + x.st.money.charges + 0.005 && p.confirmOver !== true) return { ok: false, over: true, error: 'That is more than the XCD ' + _money(x.st.money.due) + ' still due' };
+    _ccAdd('PAYMENTS', { id: id, ref: p.ref, kind: p.kind, amount: amount, method: p.method, note: _ccText(p.note, 300), by: who.by, at: new Date().toISOString() });
+    _ccLog(p.ref, p.kind === 'refund' ? 'refund' : 'payment', String(amount), who);
+    if (p.kind === 'refund') {
+      if (x.st.status === 'cancelled') { _ccSetStatus(p.ref, 'refunded'); _ccLog(p.ref, 'status', 'refunded', who); }
+      _ccEmail(p.ref, 'refunded', { amount: amount }, id);
+    }
+    return { ok: true };
+  });
+}
+// What the published policy says about cancelling now. The owner still decides the amount.
+function _ccCancelTerms(b, reason) {
+  var pol = (_ccCurrentVersion() || {}).policy || {}, w = _bookingWindow(b.datetime, b.duration), hours = w ? (w.start - Date.now()) / 3600000 : 0;
+  if (reason !== 'guest') return { maxFee: 0, text: 'We cancelled: ' + (pol.weatherChoice || 'free rebooking or full refund') + '.' };
+  if (hours >= Number(pol.freeCancelHours)) return { maxFee: 0, text: 'More than ' + pol.freeCancelHours + ' hours before the start: no charge, full refund.' };
+  return { maxFee: Math.round(Number(b.total) * Number(pol.lateCancelMaxPct)) / 100, text: 'Within ' + pol.freeCancelHours + ' hours of the start: up to ' + pol.lateCancelMaxPct + '% may be charged.' };
+}
+function ccCancel(p, who) { // owner only
+  if (['guest', 'weather', 'business'].indexOf(p.reason) === -1) return { ok: false, error: 'Choose who cancelled and why' };
+  var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+  var terms = _ccCancelTerms(x.b, p.reason), fee = Math.round((Number(p.fee) || 0) * 100) / 100, back = Math.max(0, Math.round((x.st.money.paid - x.st.money.refunded - fee) * 100) / 100);
+  if (p.preview) return { ok: true, terms: terms, paid: x.st.money.paid };
+  if (fee < 0 || fee > terms.maxFee + 0.005) return { ok: false, error: 'The policy allows at most XCD ' + _money(terms.maxFee) + ' here' };
+  var err = _ccStatusError(p.ref, x.st.status, 'cancelled', true); if (err) return { ok: false, error: err };
+  _ccSetStatus(p.ref, 'cancelled');
+  _ccLog(p.ref, 'status', 'cancelled', Object.assign({}, who, { note: p.reason + '. Fee XCD ' + _money(fee) + '. Refund due XCD ' + _money(back) + '. ' + _ccText(p.note, 200) }));
+  _ccEmail(p.ref, 'cancelled', { reason: p.reason, fee: fee, refund: back });
+  return { ok: true, refundDue: back };
+}
+
+// ── Guest emails for each stage. Each type goes once per booking. ──
+function _ccEmail(ref, type, extra, once) {
+  try {
+    var b = _findBooking(ref); if (!b) return false;
+    var email = String(b.email || '').trim(), key = 'guest:' + type + (once ? ':' + once : '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+    var log = _messagesSheet().getDataRange().getValues();
+    if (log.some(function (r) { return String(r[0]) === String(ref) && String(r[1]) === key; })) return false;
+    var m = _emailModel(b, type), st = EMAIL_STATUS[type];
+    m.extra = extra || {}; _ccEmailLinks(m, ref);
+    var subject = st.heading + ' | ' + ref + ' | Aquatic Paradise Rentals', mail = _inlineEmailPhotos(buildGuestEmailHtml(m));
+    _logMessage(ref, key, email, subject); // first, so a retry can never send it twice
+    GmailApp.sendEmail(email, subject, buildGuestEmailText(m), { name: 'Aquatic Paradise Rentals', htmlBody: mail.html, inlineImages: mail.images });
+    return true;
+  } catch (err) { _logError('_ccEmail.' + type, err); return false; }
+}
+function _ccEmailLinks(m, ref) {
+  try {
+    if (_ccRows('AGREEMENT_ACCEPTANCES', function (r) { return r.ref === ref && r.role === 'lead'; }).length) m.agreementUrl = _ccDocUrl(ref);
+    if (!_isCancelled(m.status) && m.status !== 'done') m.waivers = _ccWaiverLinks(ref);
+  } catch (err) { _logError('_ccEmailLinks', err); }
+}
+// Runs from the 7am briefing: guests renting today get one reminder.
+function _ccReminders() {
+  var data = _sheet().getDataRange().getValues(), h = data[0] || [], tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), n = 0;
+  for (var i = 1; i < data.length; i++) {
+    if (['confirmed', 'ready'].indexOf(_ccStatus(data[i][h.indexOf('status')])) === -1 || _ccWhen(data[i][h.indexOf('datetime')]).slice(0, 10) !== today) continue;
+    if (_ccEmail(String(data[i][h.indexOf('ref')]), 'reminder')) n++;
+  }
+  return n;
+}
+
+// ── Reading a booking ──
+function ccJob(p, who) {
+  var x = _ccOne(p.ref); if (!x) return { ok: false, error: 'Booking not found' };
+  var st = x.st, owner = who.role === 'owner';
+  var out = { ref: String(x.b.ref), name: (String(x.b.fname) + ' ' + String(x.b.lname)).trim(), phone: String(x.b.phone), gear: String(x.b.gear), duration: String(x.b.duration), datetime: _ccWhen(x.b.datetime), beach: _beachOf(x.b), groupSize: String(x.b.groupSize), kidsCount: Number(x.b.kidsCount) || 0,
+    status: st.status, items: st.items, codes: st.codes, needLeave: st.needLeave, needHandover: st.needHandover, handover: st.handover, ret: st.ret, signedLead: st.lead ? { name: _ccUnquote(st.lead.name), at: st.lead.signedAt, version: st.lead.version } : null,
+    people: st.adults.concat(st.minors).map(function (r) { return { id: r.id, kind: r.kind, name: _ccUnquote(r.name), signed: r.status === 'signed', url: r.status === 'signed' ? '' : _ccWaiverUrl(r) }; }),
+    photos: st.photos.map(function (r) { return { id: r.id, stage: _ccJson(r.dataJson, {}).stage, by: r.by, at: r.clientAt || r.receivedAt }; }) };
+  if (owner) { // money and the full history stay with the owner
+    var d = {}; d[p.ref] = true; d = _ccLoad(d);
+    out.money = st.money; out.payments = (d.pay[p.ref] || []).map(function (r) { return { kind: r.kind, amount: Number(r.amount), method: r.method, note: _ccUnquote(r.note), by: r.by, at: r.at }; });
+    out.history = (d.log[p.ref] || []).map(function (r) { return { item: r.item, value: _ccUnquote(r.value), by: r.by, role: r.role, note: _ccUnquote(r.note), at: r.clientAt || r.receivedAt }; });
+    out.incidents = (d.inc[p.ref] || []).map(_ccIncident); out.agreementUrl = st.lead ? _ccDocUrl(p.ref) : '';
+  }
+  return { ok: true, job: out };
+}
+function _ccIncident(r) { return { id: r.id, ref: r.ref, type: r.type, status: r.status, details: _ccUnquote(r.details), decidedXcd: Number(r.decidedXcd) || 0, decisionNote: _ccUnquote(r.decisionNote), by: r.by, at: r.at }; }
+
+// The signed agreement, with the exact wording that was signed. Guest link or owner.
+function ccDoc(p, owner) {
+  if (!owner) { var s = _ccLinkOk('doc', String(p.ref || ''), p.exp, p.key); if (s !== 'ok') return { ok: false, error: s === 'expired' ? 'This link has expired. Message us for a new one.' : 'This link is not valid.' }; }
+  var b = _findBooking(p.ref), rows = _ccRows('AGREEMENT_ACCEPTANCES', function (r) { return r.ref === p.ref; }), lead = rows.filter(function (r) { return r.role === 'lead'; })[0];
+  if (!b || !lead) return { ok: false, error: 'No signed agreement for this booking' };
+  var v = _ccVersions().filter(function (x) { return x.id === lead.versionId; })[0], content = v.content;
+  if (lead.lang !== 'en') { var tr = _ccRows('AGREEMENT_TRANSLATIONS', function (t) { return t.versionId === v.id && t.hash === lead.textHash; })[0]; content = tr ? _ccJson(tr.contentJson, null) : null; }
+  if (!content || _ccSha(_ccCanon(content)) !== lead.textHash) return { ok: false, error: 'The stored wording does not match what was signed. Contact the owner.' };
+  var people = _ccRows('PARTICIPANTS', function (r) { return r.ref === p.ref && r.status !== 'removed'; });
+  return { ok: true, doc: {
+    ref: String(b.ref), name: (String(b.fname) + ' ' + String(b.lname)).trim(), phone: String(b.phone), email: String(b.email), gear: String(b.gear), duration: String(b.duration), datetime: _ccWhen(b.datetime), beach: _beachOf(b), groupSize: String(b.groupSize), total: Number(b.total) || 0, deposit: _depositFor(b.total),
+    version: v.version, versionId: v.id, lang: lead.lang, textHash: lead.textHash, content: content, policy: v.policy, payLabel: (v.policy.paymentMethods || []).map(function (m) { return PAYMENT_LABELS[m]; }).join(', '),
+    // The lead guest sees their own signature; other adults' signatures go to the owner only.
+    signatures: rows.map(function (r) {
+      var mine = owner || !r.participantId, o = { role: r.role, name: _ccUnquote(r.name), signsFor: _ccUnquote(r.signsFor), signedAt: r.signedAt, receivedAt: r.receivedAt, type: r.signatureType, typed: mine ? _ccUnquote(r.typedSignature) : '', id: r.id, recordHash: r.recordHash, version: r.version, image: '' };
+      var m = mine && String(r.signatureUrl).match(/\/d\/([\w-]+)/);
+      if (m) { try { o.image = Utilities.base64Encode(DriveApp.getFileById(m[1]).getBlob().getBytes()); } catch (e) { o.imageMissing = true; _logError('ccDoc.image', e); } }
+      o.hidden = !mine; return o;
+    }),
+    pending: people.filter(function (r) { return r.status === 'pending'; }).map(function (r) { return { kind: r.kind, name: _ccUnquote(r.name) }; }) } };
+}
+
+// ── Owner: overview and agreement versions ──
+function ccOverview(p) {
+  var all = getBookings(500).filter(function (b) { return b.ref !== 'N/A'; }), d = _ccLoad(null), staff = {};
+  var list = all.map(function (b) {
+    var s = _ccState(b, d), hot = ['done', 'cancelled', 'refunded'].indexOf(s.status) === -1, exp = s.handover && new Date(s.handover.expectedReturn).getTime();
+    return { ref: String(b.ref), name: (String(b.fname) + ' ' + String(b.lname === 'N/A' ? '' : b.lname)).trim(), datetime: _ccWhen(b.datetime), beach: _beachOf(b), gear: String(b.gear), status: s.status, live: hot, signed: !!s.lead, version: s.lead ? s.lead.version : '', pendingAdults: s.adults.filter(function (x) { return x.status !== 'signed'; }).length,
+      pendingMinors: s.minors.filter(function (x) { return x.status !== 'signed'; }).length, need: s.needHandover, out: s.status === 'active' || s.status === 'collecting', overdue: (s.status === 'active' || s.status === 'collecting') && exp < Date.now(), due: s.money.due, pay: s.money.status, total: s.money.total, staff: s.handover ? (d.rec[b.ref] || []).filter(function (r) { return r.type === 'handover'; }).pop().by : (b.assignedDriverName === 'N/A' ? '' : String(b.assignedDriverName)) };
+  });
+  Object.keys(d.log).forEach(function (r) { d.log[r].forEach(function (l) { if (l.role !== 'staff') return; var s = staff[l.by] = staff[l.by] || { name: l.by, checks: 0, handovers: 0, returns: 0 }; if (l.value === 'yes') s.checks++; }); });
+  Object.keys(d.rec).forEach(function (r) { d.rec[r].forEach(function (x) { if (x.role !== 'staff') return; var s = staff[x.by] = staff[x.by] || { name: x.by, checks: 0, handovers: 0, returns: 0 }; if (x.type === 'handover') s.handovers++; if (x.type === 'return') s.returns++; }); });
+  var inc = []; Object.keys(d.inc).forEach(function (r) { inc = inc.concat(d.inc[r].map(_ccIncident)); });
+  return { ok: true, bookings: list, incidents: inc.reverse(), staff: Object.keys(staff).map(function (k) { return staff[k]; }) };
+}
+function ccVersions() {
+  var vs = _ccVersions(), cur = _ccCurrentVersion(vs), tr = _ccRows('AGREEMENT_TRANSLATIONS');
+  return { ok: true, versions: vs.map(function (v) {
+    var o = {}; ['id', 'version', 'status', 'note', 'legalStatus', 'legalReviewer', 'legalCredential', 'legalNote', 'legalAt', 'createdAt', 'approvedAt', 'publishedAt', 'effectiveAt', 'archivedAt', 'hash', 'content', 'policy'].forEach(function (k) { o[k] = typeof v[k] === 'string' ? _ccUnquote(v[k]) : v[k]; });
+    o.current = !!cur && cur.id === v.id;
+    if (v.status === 'published' && !o.current) o.status = new Date(v.effectiveAt).getTime() > Date.now() ? 'scheduled' : 'archived';
+    o.translations = tr.filter(function (t) { return t.versionId === v.id; }).map(function (t) { return { id: t.id, lang: t.lang, status: t.status, reviewer: t.reviewer, content: _ccJson(t.contentJson, null) }; });
+    return o;
+  }).reverse() };
+}
+function _ccVersionRow(id) { return _ccVersions().filter(function (v) { return v.id === id; })[0]; }
+function ccSaveDraft(p, who) {
+  var content = _ccCleanContent(p.content), policy = _ccCleanPolicy(p.policy), version = _ccText(p.version, 20);
+  if (!content) return { ok: false, error: 'Every clause needs a heading and wording' };
+  if (!policy) return { ok: false, error: 'Check the policy numbers and pick at least one payment method' };
+  if (!/^v\d+(\.\d+)*$/.test(version)) return { ok: false, error: 'Use a version number like v2.1' };
+  return _ccLock(function () {
+    if (_ccVersions().some(function (v) { return v.version === version && v.id !== p.id; })) return { ok: false, error: version + ' already exists' };
+    var f = { version: version, contentJson: JSON.stringify(content), policyJson: JSON.stringify(policy), hash: _ccSha(_ccCanon(content)), note: _safe(_ccText(p.note, 500)), status: 'draft', legalStatus: 'not_reviewed', legalReviewer: '', legalCredential: '', legalNote: '', legalAt: '', approvedAt: '' };
+    if (p.id) {
+      var row = _ccVersionRow(p.id); if (!row) return { ok: false, error: 'Draft not found' };
+      if (row.publishedAt || row.status === 'archived') return { ok: false, error: 'Published wording can\'t be changed. Start a new draft.' };
+      _ccSet('AGREEMENT_VERSIONS', row._row, f); // any change sends it back to the lawyer
+      _ccLog('AGREEMENT', 'draft_saved', version, who); return { ok: true, id: p.id };
+    }
+    f.id = _ccId('AGR'); f.createdAt = new Date().toISOString(); _ccAdd('AGREEMENT_VERSIONS', f); _ccLog('AGREEMENT', 'draft_created', version, who);
+    return { ok: true, id: f.id };
+  });
+}
+function ccSetLegal(p, who) {
+  var row = _ccVersionRow(p.id); if (!row) return { ok: false, error: 'Version not found' };
+  if (['sent', 'reviewed', 'changes'].indexOf(p.legalStatus) === -1) return { ok: false, error: 'Choose a legal status' };
+  if (p.hash !== row.hash) return { ok: false, error: 'The wording changed since you opened it. Reload first.' };
+  var name = _ccText(p.reviewer, 120), cred = _ccText(p.credential, 200);
+  if (p.legalStatus === 'reviewed' && (name.length < 3 || cred.length < 5)) return { ok: false, error: 'Enter the lawyer\'s name and their practice or Bar details' };
+  _ccSet('AGREEMENT_VERSIONS', row._row, { legalStatus: p.legalStatus, legalReviewer: _safe(name), legalCredential: _safe(cred), legalNote: _safe(_ccText(p.note, 500)), legalAt: new Date().toISOString() });
+  _ccLog('AGREEMENT', 'legal_' + p.legalStatus, row.version, Object.assign({ note: name + ' ' + cred }, who));
+  return { ok: true };
+}
+function ccPublish(p, who) {
+  return _ccLock(function () {
+    var row = _ccVersionRow(p.id); if (!row) return { ok: false, error: 'Version not found' };
+    if (row.publishedAt || row.status === 'archived') return { ok: false, error: 'Only a draft can be published' };
+    if (row.legalStatus !== 'reviewed') return { ok: false, error: 'Record the lawyer\'s review before publishing' };
+    if (p.hash !== row.hash) return { ok: false, error: 'The wording changed since you opened it. Reload first.' };
+    if (p.ownerApproves !== true) return { ok: false, error: 'Tick that you approve this wording' };
+    var eff = p.effectiveAt ? new Date(p.effectiveAt) : new Date(); if (isNaN(eff.getTime())) return { ok: false, error: 'Check the start date' };
+    if (eff.getTime() < Date.now()) eff = new Date();
+    var now = new Date().toISOString();
+    _ccSet('AGREEMENT_VERSIONS', row._row, { status: 'published', approvedAt: now, publishedAt: now, effectiveAt: eff.toISOString() });
+    _ccLog('AGREEMENT', 'published', row.version, Object.assign({ note: 'From ' + eff.toISOString() }, who));
+    return { ok: true, effectiveAt: eff.toISOString() };
+  });
+}
+function ccArchiveDraft(p, who) {
+  var row = _ccVersionRow(p.id); if (!row || row.publishedAt) return { ok: false, error: 'Only a draft can be archived' };
+  _ccSet('AGREEMENT_VERSIONS', row._row, { status: 'archived', archivedAt: new Date().toISOString() }); _ccLog('AGREEMENT', 'draft_archived', row.version, who);
+  return { ok: true };
+}
+function ccSaveTranslation(p, who) {
+  var row = _ccVersionRow(p.versionId), content = _ccCleanContent(p.content), reviewer = _ccText(p.reviewer, 120);
+  if (!row) return { ok: false, error: 'Version not found' };
+  if (['fr', 'de', 'sv', 'es', 'it', 'pt', 'nl'].indexOf(p.lang) === -1) return { ok: false, error: 'Unknown language' };
+  if (!content || content.clauses.length !== row.content.clauses.length) return { ok: false, error: 'The translation must have the same number of clauses as the English' };
+  if (p.approve === true && reviewer.length < 3) return { ok: false, error: 'Enter who checked this translation' };
+  // Always a new row, so wording someone already signed is never replaced.
+  _ccAdd('AGREEMENT_TRANSLATIONS', { id: _ccId('TRN'), versionId: row.id, lang: p.lang, contentJson: JSON.stringify(content), hash: _ccSha(_ccCanon(content)), status: p.approve === true ? 'approved' : 'draft', reviewer: reviewer, reviewedAt: p.approve === true ? new Date().toISOString() : '', createdAt: new Date().toISOString() });
+  _ccLog('AGREEMENT', p.approve === true ? 'translation_approved' : 'translation_draft', row.version + ' ' + p.lang, Object.assign({ note: reviewer }, who));
+  return { ok: true };
+}
+
+// ── Routes ── public first, then staff PIN, then owner only.
+var CC_PUBLIC = { ccDocLink: function (p) { return ccDoc(p, false); }, ccWaiver: ccWaiver, ccWaiverSign: function (p) { return ccWaiverSign(p); } };
+var CC_STAFF = { ccJob: ccJob, ccCheck: ccCheck, ccAllocate: ccAllocate, ccPhoto: ccPhoto, ccHandover: ccHandover, ccReturn: ccReturn, ccReport: ccReport, ccSignLead: ccSignLead, ccAddParticipant: ccAddParticipant, ccRemoveParticipant: ccRemoveParticipant };
+var CC_OWNER = { ccOverview: ccOverview, ccDoc: function (p) { return ccDoc(p, true); }, ccPhotoView: ccPhotoView, ccException: ccException, ccPayment: ccPayment, ccCancel: ccCancel, ccDecide: ccDecide, ccClearReturn: ccClearReturn, ccCheckRecords: ccCheckRecords, ccVersions: ccVersions, ccSaveDraft: ccSaveDraft, ccSetLegal: ccSetLegal, ccPublish: ccPublish, ccArchiveDraft: ccArchiveDraft, ccSaveTranslation: ccSaveTranslation };
+function _ccRoute(p) {
+  var a = String(p.action || ''), own = Object.prototype.hasOwnProperty;
+  if (own.call(CC_PUBLIC, a)) return _guard(a, function () { return CC_PUBLIC[a](p); });
+  var staff = own.call(CC_STAFF, a), owner = own.call(CC_OWNER, a);
+  if (!staff && !owner) return null;
+  if (owner ? !_authOk(p) : !_dispatchAuthOk(p)) return { ok: false, error: 'Unauthorized' };
+  var isOwner = p.token === APP_TOKEN, by = _ccText(p.by, 60);
+  if (!isOwner && by.length < 2 && a !== 'ccJob') return { ok: false, error: 'Add your name first' };
+  var at = new Date(String(p.clientAt || '')); at = isNaN(at.getTime()) || at.getTime() > Date.now() + 300000 || at.getTime() < Date.now() - 7 * 86400000 ? '' : at.toISOString();
+  var who = { by: isOwner ? (by || 'Owner') : by, role: isOwner ? 'owner' : 'staff', at: at, eid: p.eid, note: p.note };
+  return _guard(a, function () { return (CC_STAFF[a] || CC_OWNER[a])(p, who); });
+}
+function _guard(where, fn) { try { return fn(); } catch (err) { return _fail(where, err); } }

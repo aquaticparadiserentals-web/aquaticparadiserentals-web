@@ -122,6 +122,9 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 .bk-status.pending{background:rgba(240,169,59,0.18);color:var(--gold)}
 .bk-status.confirmed{background:rgba(52,211,153,0.18);color:var(--green)}
 .bk-status.delivering{background:rgba(79,184,204,0.18);color:var(--teal)}
+.bk-status.ready,.bk-status.active,.bk-status.collecting{background:rgba(79,184,204,0.18);color:var(--teal)}
+.bk-status.awaiting_payment,.bk-status.returned{background:rgba(240,169,59,0.18);color:var(--gold)}
+.bk-status.cancelled,.bk-status.refunded{background:var(--line);color:var(--muted)}
 .bk-status.done{background:var(--line);color:var(--muted)}
 .bk-name{font-size:0.95rem;font-weight:700;color:var(--ink);margin-bottom:2px}
 .bk-detail{font-size:0.78rem;color:var(--muted);line-height:1.5}
@@ -275,6 +278,7 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
     <div class="home-tile" onclick="switchATab('today')"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span class="ht-label">Today</span><span class="ht-sub">Dashboard &amp; KPIs</span></div>
     <div class="home-tile" id="tileGetPaid" onclick="switchATab('getpaid')" style="border-color:var(--teal)"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg></span><span class="ht-label">Get Paid</span><span class="ht-sub" id="tileGetPaidSub">Connect your bank</span></div>
     <div class="home-tile" onclick="switchATab('bookings')"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg></span><span class="ht-label">Bookings</span><span class="ht-sub">Live bookings</span></div>
+    <div class="home-tile" id="tileContracts" onclick="switchATab('contracts')" style="border-color:var(--teal)"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg></span><span class="ht-label">Contracts &amp; Compliance</span><span class="ht-sub">Signatures, handovers, returns, agreement</span></div>
     <div class="home-tile" onclick="switchATab('dispatch')"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span class="ht-label">Dispatch</span><span class="ht-sub">Deliveries &amp; status</span></div>
     <div class="home-tile" onclick="switchATab('customers')"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 2v2"/><path d="M7 22v-2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/><path d="M8 2v2"/><circle cx="12" cy="11" r="3"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg></span><span class="ht-label">Customers</span><span class="ht-sub">Customer records</span></div>
     <div class="home-tile" onclick="switchATab('inventory')"><span class="ht-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></span><span class="ht-label">Fleet</span><span class="ht-sub">Units in/out</span></div>
@@ -709,6 +713,8 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 </div>
 
 <!-- ═ PARTNERS (hotel referral links — apr-config.js + referral column) ═ -->
+<div class="asection" id="asec-contracts"><div id="ccApp"></div></div>
+
 <div class="asection" id="asec-partners">
   <div class="sec-title">Hotel &amp; Partner Referrals</div>
   <p style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">Give each hotel, guesthouse or concierge its own link or QR code. Every booking made through it is tagged to that partner for 30 days. Commission is counted on <strong>completed</strong> bookings only, by rental date.</p>
@@ -976,6 +982,13 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 </div>
 
 <script src="apr-config.js"></script>
+<script src="offline-queue.js"></script>
+<script src="signature-pad.js"></script>
+<script src="agreement-data.js"></script>
+<script src="agreement-ui.js"></script>
+<script src="agreement-pdf.js"></script>
+<script src="apr-ops.js"></script>
+<script src="apr-contracts.js"></script>
 <script src="chat-alerts.js"></script>
 <script src="chat-media.js"></script>
 <script src="chat-call.js"></script>
@@ -1548,8 +1561,8 @@ function renderBookings() {
     const ref = String(b.ref === undefined || b.ref === null || b.ref === '' ? 'N/A' : b.ref);
     const refAttr = escapeHtml(ref);
     const state = bookingStates[ref] || 'pending';
-    const statusClass = state==='done'?'done':state==='delivering'?'delivering':state==='confirmed'?'confirmed':'pending';
-    const statusLabel = state==='done'?'Done':state==='delivering'?'Delivering':state==='confirmed'?'Confirmed':'Pending';
+    const statusClass = AprOps.LABEL[state] ? state : 'pending';
+    const statusLabel = AprOps.LABEL[state] || 'Pending confirmation';
     const fname = b.fname || 'N/A';
     const waMsg = encodeURIComponent(`Hi ${fname!=='N/A'?fname:'there'}! 👋 Your booking with Aquatic Paradise Rentals is confirmed. Gear: ${b.gear||'N/A'}. Duration: ${b.duration||'N/A'}. Total: XCD ${b.total||'0'}. See you at the beach! 🌊`);
     const phone = String(b.phone||'').replace(/\D/g,'');
@@ -1584,8 +1597,8 @@ function renderBookings() {
       <div class="bk-total">XCD ${Number(b.total||0).toFixed(2)}</div>
       ${depositBadge(b)}
       <div class="bk-actions">
+        <button class="bk-btn" style="background:var(--teal);color:var(--navy)" data-ref="${refAttr}" onclick="openJob(this.dataset.ref, fetchBookings)">Open checklist</button>
         ${state==='pending'?`<button class="bk-btn confirm" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'confirmed')">Confirm</button>`:''}
-        ${state!=='done'?`<button class="bk-btn done-btn" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'done')">Done</button>`:''}
         ${phone?`<a class="bk-btn wa" href="https://wa.me/${encodeURIComponent(phone)}?text=${waMsg}" target="_blank">WhatsApp</a>`:''}
         <button class="bk-btn" data-ref="${refAttr}" onclick="notifyDelivery(this.dataset.ref)">Notify Driver</button>
         ${b.idPhotoUrl && /^https?:/.test(b.idPhotoUrl)?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewIdPhoto(this.dataset.ref)">View ID</button>`:''}
@@ -1692,7 +1705,7 @@ async function setBkState(ref, state) {
     const b = allBookings.find(x=>x && x.ref===ref);
     if (b) b.status = state;
   } catch (err) {
-    if (/^Not enough gear/.test(err.message)) { // refused: put the card back as it was
+    if (!/HTTP|fetch|network|timed? ?out|Offline|abort/i.test(err.message)) { // refused: put the card back as it was
       delete bookingStates[ref];
       localStorage.setItem('apr_bk_states', JSON.stringify(bookingStates));
       renderBookings(); updateKPIs();
@@ -1711,8 +1724,13 @@ const DISPATCH_STATUS_FILTERS = [
   {key:'all', label:'All'},
   {key:'pending', label:'Pending'},
   {key:'confirmed', label:'Confirmed'},
-  {key:'delivering', label:'Delivering'},
-  {key:'done', label:'Done'}
+  {key:'ready', label:'Ready'},
+  {key:'delivering', label:'On the way'},
+  {key:'active', label:'Out now'},
+  {key:'collecting', label:'Collecting'},
+  {key:'returned', label:'Returned'},
+  {key:'done', label:'Completed'},
+  {key:'cancelled', label:'Cancelled'}
 ];
 
 function setDispatchSearch(val) {
@@ -1798,7 +1816,7 @@ function renderDispatchAdmin() {
     const ref = String(b.ref === undefined || b.ref === null || b.ref === '' ? 'N/A' : b.ref);
     const refAttr = escapeHtml(ref);
     const status = b.status && b.status !== 'N/A' ? b.status : 'pending';
-    const statusClass = status==='done'?'done':status==='delivering'?'delivering':status==='confirmed'?'confirmed':'pending';
+    const statusClass = AprOps.LABEL[status] ? status : 'pending';
     const phone = String(b.phone||'').replace(/\D/g,'');
     const hasLoc = b.driverLat && b.driverLat!=='N/A' && b.driverLng && b.driverLng!=='N/A';
     const mapUrl = hasLoc ? `https://www.google.com/maps?q=${encodeURIComponent(b.driverLat)},${encodeURIComponent(b.driverLng)}` : '';
@@ -1807,7 +1825,7 @@ function renderDispatchAdmin() {
     return `<div class="booking-card ${status==='pending'?'new':''} ${status==='done'?'done':''}">
       <div class="bk-header">
         <span class="bk-ref">${refAttr}</span>
-        <span class="bk-status ${statusClass}">${escapeHtml(status)}</span>
+        <span class="bk-status ${statusClass}">${escapeHtml(AprOps.LABEL[status]||status)}</span>
       </div>
       <div class="bk-name">${escapeHtml(b.fname||'N/A')} ${escapeHtml(b.lname||'')}</div>
       <div class="bk-detail">${escapeHtml(b.phone||'N/A')}</div>
@@ -1820,8 +1838,7 @@ function renderDispatchAdmin() {
       ${status==='delivering' ? `<div class="bk-detail" style="color:#ff8a70">Auto-sharing location every minute while this tab stays open</div>` : ''}
       <div class="bk-actions">
         ${status==='pending'?`<button class="bk-btn confirm" data-ref="${refAttr}" onclick="dspSetStatus(this.dataset.ref,'confirmed')">Confirm</button>`:''}
-        ${status==='confirmed'?`<button class="bk-btn" style="background:var(--coral);color:#fff" data-ref="${refAttr}" onclick="dspSetStatus(this.dataset.ref,'delivering')">Start Delivery</button>`:''}
-        ${status!=='done'?`<button class="bk-btn done-btn" data-ref="${refAttr}" onclick="dspSetStatus(this.dataset.ref,'done')">Done</button>`:''}
+        <button class="bk-btn" style="background:var(--teal);color:var(--navy)" data-ref="${refAttr}" onclick="openJob(this.dataset.ref, fetchDispatchAdmin)">Open checklist</button>
         ${status!=='done'?`<button class="bk-btn" style="background:#3a4a5c;color:#fff" data-ref="${refAttr}" onclick="dspShareLocation(this.dataset.ref)">Share Location</button>`:''}
         ${phone?`<a class="bk-btn wa" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank">Guest</a>`:''}
         ${status==='done'&&phone?`<a class="bk-btn" style="background:var(--gold);color:var(--navy)" href="https://wa.me/${encodeURIComponent(phone)}?text=${feedbackMsg}" target="_blank">Ask Feedback</a>`:''}
@@ -2049,7 +2066,7 @@ function renderAvailabilityWarning() {
   allBookings.forEach(b => {
     if (!b || !b.datetime) return;
     const st = bookingStates[b.ref] || b.status || 'pending';
-    if (st === 'done') return;
+    if (['done','cancelled','refunded'].includes(st)) return;
     const d = new Date(b.datetime);
     if (isNaN(d) || d < startOfToday) return;
     const day = d.toDateString();
@@ -4015,9 +4032,9 @@ function toggleCustomer(key) {
 }
 
 // ── SECTION NAVIGATION (full-screen sections + back button) ──
-const ATABS = ['home','today','getpaid','bookings','dispatch','chats','customers','inventory','safety','team','drivers','feedback','commission','partners','cashflow','messages','settings','rates'];
+const ATABS = ['home','today','getpaid','bookings','contracts','dispatch','chats','customers','inventory','safety','team','drivers','feedback','commission','partners','cashflow','messages','settings','rates'];
 const MIC_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
-const ATAB_LABELS = {home:'Operations Dashboard',today:'Today',getpaid:'Get Paid',bookings:'Bookings',dispatch:'Dispatch',chats:'Guest Chats',customers:'Customers',inventory:'Fleet',safety:'Safety',team:'Team',drivers:'Drivers',feedback:'Feedback',commission:'Commission',partners:'Partners',cashflow:'Cash Flow',messages:'Messages',settings:'Settings',rates:'Rates'};
+const ATAB_LABELS = {home:'Operations Dashboard',today:'Today',getpaid:'Get Paid',bookings:'Bookings',contracts:'Contracts & Compliance',dispatch:'Dispatch',chats:'Guest Chats',customers:'Customers',inventory:'Fleet',safety:'Safety',team:'Team',drivers:'Drivers',feedback:'Feedback',commission:'Commission',partners:'Partners',cashflow:'Cash Flow',messages:'Messages',settings:'Settings',rates:'Rates'};
 function switchATab(tab) {
   // Every section opens as a full page from the top — without this, the scroll
   // position from the previous section carries over and you land at the bottom.
@@ -4028,6 +4045,7 @@ function switchATab(tab) {
   document.getElementById('backBtn').style.display = tab==='home' ? 'none' : 'block';
   document.getElementById('appSubtitle').textContent = ATAB_LABELS[tab] || 'Operations Dashboard';
   if (tab==='bookings') fetchBookings();
+  if (tab==='contracts') AprContracts.show({ backend: BACKEND, token: () => APP_TOKEN, openJob });
   if (tab==='dispatch') { fetchDispatchAdmin(); startDispatchPolling(); } else { stopDispatchPolling(); }
   if (tab==='customers') fetchCustomers();
   if (tab==='inventory') { fetchInventory(); fetchStockOverview(); }
@@ -4043,6 +4061,11 @@ function switchATab(tab) {
   if (tab==='settings') fetchLockdownStatus();
 }
 function goHome() { switchATab('home'); }
+
+// The rental checklist, with the owner's extras (payments, cancelling, decisions).
+function openJob(ref, after) {
+  AprOps.open({ ref, token: APP_TOKEN, role: 'owner', backend: BACKEND, by: () => 'Owner', onClose: after || (() => {}) });
+}
 
 // ── PARTNERS (hotel referral links) ───────────────────────────────
 // Reads bookings tagged "Partner: CODE" in the referral column (set by the
@@ -4118,7 +4141,7 @@ function renderPartnerReport() {
   const list = Object.values(rows).map(r => {
     const done = r.bookings.filter(b => _bkStatus(b) === 'done');
     const revenue = done.reduce((s, b) => s + (Number(b.total) || 0), 0);
-    const pipeline = r.bookings.filter(b => _bkStatus(b) !== 'done').reduce((s, b) => s + (Number(b.total) || 0), 0);
+    const pipeline = r.bookings.filter(b => !['done','cancelled','refunded'].includes(_bkStatus(b))).reduce((s, b) => s + (Number(b.total) || 0), 0);
     const pct = Number((cfg[r.code] || {}).commissionPct) || 0;
     return Object.assign(r, { name: (cfg[r.code] || {}).name || '', done: done.length, revenue, pipeline, pct, owed: revenue * pct / 100 });
   }).sort((a, b) => b.revenue - a.revenue || b.bookings.length - a.bookings.length);

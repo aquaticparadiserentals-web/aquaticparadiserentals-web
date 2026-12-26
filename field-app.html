@@ -33,6 +33,10 @@
   <script src="assets/vendor/react-dom.production.min.js"></script>
   <!-- Saves made with no signal wait here and send when signal returns. -->
   <script src="offline-queue.js"></script>
+  <script src="signature-pad.js"></script>
+  <script src="agreement-data.js"></script>
+  <script src="agreement-ui.js"></script>
+  <script src="apr-ops.js"></script>
 
   <script>
 // theme.jsx — Aquatic Paradise field app
@@ -350,7 +354,7 @@ window.aprDate = function (withYear) {
 window.aprJobStats = function () {
   var jobs = (window.APR_DATA && window.APR_DATA.todayDispatches) || [];
   var by = function (st) { return jobs.filter(function (j) { return j.backendStatus === st; }).length; };
-  var itemsOut = jobs.filter(function (j) { return j.backendStatus === 'delivering'; }).reduce(function (n, j) { return n + ((j.items && j.items.length) || 0); }, 0);
+  var itemsOut = jobs.filter(function (j) { return ['delivering', 'active', 'collecting'].indexOf(j.backendStatus) >= 0; }).reduce(function (n, j) { return n + ((j.items && j.items.length) || 0); }, 0);
   return { jobs: jobs.length, pending: by('pending') + by('confirmed'), out: itemsOut, done: by('done') };
 };
 // Shrinks a camera photo to max 1280px JPEG so it uploads on weak island signal.
@@ -3750,12 +3754,10 @@ function ScreenDeliver({
     color: confirmed ? t.success : allChecked ? t.gold : t.inkFaint,
     ink: isDark ? t.bg : "#fff",
     onClick: () => {
-      if (!allChecked || confirmed) return;
-      setConfirmed(true);
-      if (typeof window.aprSetStatus === "function") window.aprSetStatus("done");
-      setTimeout(() => go("today"), 900);
+      // The checklist records the handover; only the backend can mark it delivered.
+      if (allChecked && typeof window.aprOpenChecklist === "function") window.aprOpenChecklist();
     }
-  }, confirmed ? "Delivery complete ✓" : allChecked ? "Mark delivered" : "Tick the 3 checks above", !confirmed && /*#__PURE__*/React.createElement(Icons.check, {
+  }, allChecked ? "Open handover checklist" : "Tick the 3 checks above", !confirmed && /*#__PURE__*/React.createElement(Icons.check, {
     size: 14
   })), /*#__PURE__*/React.createElement("button", {
     onClick: () => go("today"),
@@ -4388,7 +4390,24 @@ function addMinutes(hhmm, mins) {
     mm = t % 60;
   return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
 }
+// Asked once per phone; goes on every check. Same name dispatch.html uses.
+function aprStaffName() {
+  var n = "";
+  try { n = localStorage.getItem("apr_staff_name") || ""; } catch (e) {}
+  if (n.length < 2) {
+    n = (window.prompt("Your first name (it goes on each check you do):") || "").trim().slice(0, 20);
+    try { if (n.length > 1) localStorage.setItem("apr_staff_name", n); } catch (e) {}
+  }
+  return n;
+}
 var STATUS_DISPLAY = {
+  awaiting_payment: "scheduled",
+  ready: "ready",
+  active: "enroute",
+  collecting: "enroute",
+  returned: "enroute",
+  cancelled: "delivered",
+  refunded: "delivered",
   pending: "scheduled",
   confirmed: "ready",
   delivering: "enroute",
@@ -4445,6 +4464,7 @@ function signOut() {
   TOKEN = null;
   forgetToken();
   try { localStorage.removeItem(JOBS_KEY); } catch (e) {}
+  if (window.AprOps) window.AprOps.forget();
   location.reload();
 }
 function PhoneScreens(props) {
@@ -4497,7 +4517,7 @@ function StatusBar({
 }) {
   var t = theme;
   if (!job) return null;
-  var opts = [["confirmed", "Confirm"], ["delivering", "Delivering"], ["done", "Done"]];
+  var opts = [["confirmed", "Confirm"], ["delivering", "Delivering"], ["checklist", "Checklist"]];
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -4522,6 +4542,7 @@ function StatusBar({
       key: o[0],
       disabled: busy,
       onClick: function () {
+        if (o[0] === "checklist") return window.aprOpenChecklist();
         onSet(o[0]);
       },
       style: {
@@ -4599,6 +4620,11 @@ function FieldApp(props) {
     setMsg(c ? "No signal · jobs as of " + cacheAge(c) : "No signal · can't load jobs");
   }
   window.aprSetStatus = function (back) { setStatus(back); };
+  // Handover, signatures and returns live in the shared rental checklist (apr-ops.js).
+  window.aprOpenChecklist = function () {
+    if (!activeJob) return;
+    window.AprOps.open({ ref: activeJob.ref, token: TOKEN, role: "staff", backend: APR_API, by: aprStaffName, onClose: refresh });
+  };
   function setStatus(back) {
     if (!activeJob) return;
     setBusy(true);

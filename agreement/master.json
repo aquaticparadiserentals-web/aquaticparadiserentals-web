@@ -1,0 +1,148 @@
+{
+ "published": {
+  "id": "AGR-1",
+  "version": "v1.0",
+  "content": {
+   "title": "RENTAL AGREEMENT & LIABILITY WAIVER — AQUATIC PARADISE RENTALS",
+   "intro": "By submitting this booking, I acknowledge and agree to the following:",
+   "clauses": [
+    {
+     "h": "ASSUMPTION OF RISK",
+     "t": "I understand that water sports activities carry inherent risks including but not limited to drowning, injury from equipment, collision, and unpredictable sea conditions. I voluntarily assume all such risks."
+    },
+    {
+     "h": "RELEASE OF LIABILITY",
+     "t": "I, on behalf of myself and my party, release Aquatic Paradise Rentals, its owners, employees, and agents from any and all claims, demands, or causes of action arising from my participation in rental activities."
+    },
+    {
+     "h": "EQUIPMENT RESPONSIBILITY",
+     "t": "I agree to use all rental equipment responsibly and in accordance with staff instructions. I am financially responsible for any loss or damage to equipment beyond normal wear."
+    },
+    {
+     "h": "SAFETY COMPLIANCE",
+     "t": "I agree to wear provided safety equipment (life jacket/PFD) at all times when required by staff. I will follow all safety instructions given by APR team members."
+    },
+    {
+     "h": "SWIMMING ABILITY",
+     "t": "I confirm that all members of my party who will use water-based equipment are comfortable in open water and have disclosed any relevant medical conditions."
+    },
+    {
+     "h": "PAYMENT & CANCELLATION",
+     "t": "Full payment is due at the start of rental. Cancellations within 2 hours of scheduled start time may be subject to a 50% charge. No refunds for early returns. If Aquatic Paradise Rentals cancels a booking due to unsafe weather or sea conditions, the guest may choose a free rebooking or a full refund of any amount paid."
+    },
+    {
+     "h": "GOVERNING LAW",
+     "t": "This agreement is governed by the laws of St. Vincent and the Grenadines."
+    }
+   ],
+   "acks": {
+    "agreement": "I have read and accept the rental agreement.",
+    "risks": "I understand the inherent risks associated with the activity.",
+    "safety": "I agree to follow the applicable safety instructions.",
+    "accurate": "I confirm that the information I provided is accurate.",
+    "esign": "I agree to sign this agreement electronically."
+   }
+  },
+  "policy": {
+   "depositPct": 25,
+   "depositMinXCD": 20,
+   "freeCancelHours": 2,
+   "lateCancelMaxPct": 50,
+   "weatherChoice": "free rebooking or full refund",
+   "earlyReturnRefund": false,
+   "lateReturnBasis": "standard hourly rate",
+   "paymentMethods": [
+    "bank"
+   ],
+   "fullPaymentBeforeHandover": true
+  },
+  "note": "Wording copied word for word from the booking page as it was on 25 Dec 2026. In use before this system existed. No record of a lawyer's review."
+ },
+ "draft": {
+  "id": "AGR-2",
+  "version": "v2.0",
+  "content": {
+   "title": "RENTAL AGREEMENT & LIABILITY WAIVER — AQUATIC PARADISE RENTALS",
+   "intro": "Please read this agreement before you sign. It explains what you are renting, the risks, and what we each agree to.",
+   "clauses": [
+    {
+     "h": "What you are renting",
+     "t": "You are renting the equipment listed on your booking for the date, time and duration shown. Aquatic Paradise Rentals delivers the equipment to the agreed beach in Bequia and collects it there. For mainland customers, equipment pick-up and return is at Port Elizabeth Harbour, Bequia, by prior arrangement. Any ferry, freight or transportation charge is shown separately."
+    },
+    {
+     "h": "Who may take part",
+     "t": "The person booking must be 18 or older. Each adult taking part signs their own waiver. Anyone under 18 needs the consent of a parent or legal guardian and must be supervised by a responsible adult the whole time."
+    },
+    {
+     "h": "Life jackets",
+     "t": "All participants using rental equipment on the water must wear an appropriate, correctly fitted personal flotation device where applicable to the activity and approved operating procedure. We provide life jackets free of charge."
+    },
+    {
+     "h": "Staying safe",
+     "t": "You agree to listen to the safety briefing, follow staff instructions, stay inside the area staff show you, and stop if conditions change. Do not use the equipment after drinking alcohol or taking drugs. Tell us before you start if anyone in your group is not comfortable in open water."
+    },
+    {
+     "h": "Risks of water activities",
+     "t": "Water activities carry risks that cannot be fully removed. They include drowning, collision, slips and falls, injury from equipment, marine life, sun exposure, and changing wind, waves and currents. By signing you confirm that you understand these risks and choose to take part."
+    },
+    {
+     "h": "Responsibility and release",
+     "t": "To the extent the law allows, you accept the ordinary risks described above and release Aquatic Paradise Rentals, its owners, employees and agents from claims arising from those risks. This does not remove our duty to take reasonable care, and it does not remove any right that the law says cannot be given up. You sign only for yourself, and for any child you are the parent or legal guardian of."
+    },
+    {
+     "h": "Payment and deposit",
+     "t": "A deposit of 25% may be requested to hold your booking. Full payment is due before the equipment is handed over. We accept only the payment methods shown on your booking."
+    },
+    {
+     "h": "If you cancel",
+     "t": "You may cancel free of charge up to 2 hours before your start time, and any deposit is refunded in full. If you cancel within 2 hours of your start time, we may charge up to 50% of the rental price."
+    },
+    {
+     "h": "Weather",
+     "t": "If we cancel because the wind, weather or sea is unsafe, you choose a free rebooking or a full refund of what you paid."
+    },
+    {
+     "h": "Early and late returns",
+     "t": "No refund is given if you choose to finish early. If you keep the equipment past your return time without agreement, we may charge the standard hourly rate for the extra time."
+    },
+    {
+     "h": "Looking after the equipment",
+     "t": "You are responsible for the equipment from handover until collection. Keep it out of direct sun when it is not in use, do not lend it to anyone outside your group, and tell us straight away if something is wrong. You may be charged a reasonable amount for loss, theft, missing accessories or damage beyond normal wear and tear."
+    },
+    {
+     "h": "How damage is assessed",
+     "t": "We record the condition of the equipment with photos at handover and at collection. If we believe something was damaged or lost, we show you the evidence and how the amount was worked out before any charge is made. You may give us your side first."
+    },
+    {
+     "h": "Your information",
+     "t": "We use your details to run your rental and keep safety records, as explained in our Privacy Notice."
+    },
+    {
+     "h": "Law and disagreements",
+     "t": "This agreement is governed by the laws of St. Vincent and the Grenadines. Please contact us first so we can try to put things right."
+    }
+   ],
+   "acks": {
+    "agreement": "I have read and accept the rental agreement.",
+    "risks": "I understand the inherent risks associated with the activity.",
+    "safety": "I agree to follow the applicable safety instructions.",
+    "accurate": "I confirm that the information I provided is accurate.",
+    "esign": "I agree to sign this agreement electronically."
+   }
+  },
+  "policy": {
+   "depositPct": 25,
+   "depositMinXCD": 20,
+   "freeCancelHours": 2,
+   "lateCancelMaxPct": 50,
+   "weatherChoice": "free rebooking or full refund",
+   "earlyReturnRefund": false,
+   "lateReturnBasis": "standard hourly rate",
+   "paymentMethods": [
+    "bank"
+   ],
+   "fullPaymentBeforeHandover": true
+  },
+  "note": "Proposed wording. DRAFT: needs review by a lawyer in St. Vincent and the Grenadines, then owner approval. Not shown to guests."
+ }
+}

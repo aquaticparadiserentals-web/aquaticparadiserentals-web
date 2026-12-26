@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/><meta name="referrer" content="no-referrer"/>
+<title>Safety waiver | Aquatic Paradise Rentals</title>
+<link rel="icon" type="image/png" href="icons/icon-48.png"/><link rel="stylesheet" href="fonts/fonts.css"/><link rel="stylesheet" href="guest-page.css"/>
+</head>
+<body>
+<main>
+<div class="top"><img src="icons/icon-192.png" alt="Aquatic Paradise Rentals"/><h1 id="h1">Safety waiver</h1></div>
+<div id="app"><p role="status">Loading…</p></div>
+</main>
+<script src="signature-pad.js"></script><script src="agreement-ui.js"></script>
+<script>
+// One person's own waiver. The private link says who; the backend checks it.
+const BACKEND = 'https://script.google.com/macros/s/AKfycbzr1KHela518-pgQ3dJyvv77tm9z2JWo_TTovRNys6RwYNBIUfdyJKxGF_ETzNk9m47Ww/exec';
+const { el } = AprAgree, app = document.getElementById('app'), link = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+let lang = 'en'; try { lang = localStorage.getItem('apr_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
+if (!AprAgree.I18N[lang]) lang = 'en';
+const t = AprAgree.tr(lang);
+const call = body => fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ id: link.p, exp: link.e, key: link.k, lang }, body)), signal: AbortSignal.timeout(60000) }).then(r => r.json());
+const say = (title, text, extra) => app.replaceChildren(el('div', { className: 'card' }, el('h2', {}, title), el('p', { style: 'margin:0' }, text), extra || ''));
+const home = () => el('div', { className: 'row' }, el('a', { className: 'btn', href: './' }, 'Back to our website'));
+const help = () => el('div', { className: 'row' }, el('a', { className: 'btn', href: 'https://wa.me/17844963447' }, 'Message us on WhatsApp'));
+async function start() {
+  let d; try { d = await call({ action: 'ccWaiver' }); } catch (e) { d = { error: 'Offline' }; }
+  if (!d.ok) return d.error === 'Offline' ? say('No connection', 'Check your signal, then try again.', el('div', { className: 'row' }, el('button', { className: 'btn', on: { click: start } }, 'Try again'))) : say('This link can\'t be opened', d.error || 'Please ask our team for a new one.', help());
+  if (d.waiver.signed) return say('Already signed', 'Thank you. There is nothing more to do.', home());
+  form(d.agreement, d.waiver);
+}
+function form(a, w) {
+  const minor = w.kind === 'minor', when = new Date(w.datetime);
+  document.getElementById('h1').textContent = minor ? 'Parent or guardian consent' : 'Safety waiver';
+  const sum = el('div', { className: 'agr-summary' }), text = el('div', { className: 'agr-text' }), boxes = el('div'), err = el('p', { className: 'err', role: 'alert' });
+  AprAgree.renderSummary(sum, [[minor ? 'For' : 'Name', w.name], [t('agr_gear'), w.gear], [t('agr_delivery'), isNaN(when) ? w.datetime : when.toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })], [t('agr_place'), w.beach]].filter(r => r[1]));
+  AprAgree.renderText(text, a);
+  const name = el('input', { type: 'text', id: 'nm', maxLength: 120, autocomplete: 'name', value: minor ? '' : (/^Adult \d+$/.test(w.name) ? '' : w.name) });
+  const rel = el('select', { id: 'rel' }, el('option', { value: '' }, t('agr_rel_pick')), el('option', { value: 'Parent' }, t('agr_rel_parent')), el('option', { value: 'Legal guardian' }, t('agr_rel_guardian')));
+  const consent = el('input', { type: 'checkbox', id: 'gc' }), canvas = el('canvas', { 'aria-label': 'Draw your signature here' }), typed = el('input', { type: 'text', id: 'ty', maxLength: 200, autocomplete: 'off' });
+  let mode = 'draw'; const acks = AprAgree.ackBoxes(boxes, a, () => {});
+  const draw = el('div', {}, canvas), type = el('div', { hidden: true }, el('label', { className: 'f', htmlFor: 'ty' }, 'Type your full legal name as your signature'), typed);
+  const swap = el('button', { type: 'button', className: 'btn2', on: { click: () => { mode = mode === 'draw' ? 'type' : 'draw'; draw.hidden = mode !== 'draw'; type.hidden = mode === 'draw'; clear.hidden = mode !== 'draw'; swap.textContent = mode === 'draw' ? 'Type instead' : 'Draw instead'; } } }, 'Type instead');
+  const clear = el('button', { type: 'button', className: 'btn2', on: { click: () => pad.clear() } }, 'Clear and sign again');
+  const go = el('button', { type: 'button', className: 'btn', id: 'go', on: { click: send } }, minor ? 'Give consent and sign' : 'Sign my waiver');
+  app.replaceChildren(el('div', { className: 'card' }, sum), a.lang === lang ? '' : el('p', { className: 'note' }, t('agr_english')), el('div', { className: 'card' }, text),
+    el('div', { className: 'card' }, el('label', { className: 'f', htmlFor: 'nm', style: 'margin-top:0' }, minor ? 'Your full legal name (parent or guardian)' : t('agr_legal_name').replace(' *', '')), name,
+      minor ? el('label', { className: 'f', htmlFor: 'rel' }, 'Your relationship to ' + w.name) : '', minor ? rel : '', boxes,
+      minor ? el('label', { className: 'agr-ack' }, consent, el('span', {}, 'I am the parent or legal guardian of ' + w.name + ' and I give my consent.')) : '',
+      el('div', { className: 'f', style: 'font-weight:600;margin:14px 0 6px' }, 'Your signature'), draw, type, el('div', { className: 'row' }, clear, swap), err, go));
+  const pad = mountSignaturePad(canvas);
+  async function send() {
+    const gap = name.value.trim().length < 3 ? ['Enter your full legal name.', name] : minor && !rel.value ? ['Choose your relationship.', rel] : AprAgree.ACKS.some(k => !acks[k]) || (minor && !consent.checked) ? [t('agr_tick') + '.', boxes.querySelector('input:not(:checked)') || consent] : (mode === 'draw' ? pad.isEmpty() : typed.value.trim().length < 3) ? ['Add your signature.', null] : null;
+    if (gap) { err.textContent = gap[0]; if (gap[1]) gap[1].focus(); return; }
+    err.textContent = ''; go.disabled = true; go.textContent = 'Saving…';
+    let d; try { d = await call({ action: 'ccWaiverSign', agreement: { versionId: a.versionId, hash: a.hash, lang: a.lang, name: name.value.trim(), acks, signedAt: new Date().toISOString(), signatureBase64: mode === 'draw' ? pad.getBase64() : '', typedSignature: mode === 'type' ? typed.value.trim() : '', guardian: minor ? { consent: true, relationship: rel.value } : null } }); } catch (e) { d = { error: 'Offline' }; }
+    if (d.ok) { window.scrollTo(0, 0); return say('Signed. Thank you!', 'We have your signature. Our team will check your life jacket and give you a short safety briefing at the beach.', home()); }
+    err.textContent = d.error === 'Offline' ? 'No connection. Your signature is NOT saved yet. Try again when you have signal.' : d.error || 'Not saved. Please try again.'; go.disabled = false; go.textContent = 'Try again';
+  }
+}
+start();
+</script>
+</body></html>

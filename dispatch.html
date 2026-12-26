@@ -38,6 +38,9 @@ header p{font-size:0.72rem;color:var(--muted);margin-top:2px}
 .status-pill.pending{background:rgba(240,169,59,0.18);color:var(--gold)}
 .status-pill.confirmed{background:rgba(79,184,204,0.18);color:var(--teal)}
 .status-pill.delivering{background:rgba(240,101,95,0.18);color:var(--coral)}
+.status-pill.ready,.status-pill.active,.status-pill.collecting{background:rgba(79,184,204,0.18);color:var(--teal)}
+.status-pill.awaiting_payment,.status-pill.returned{background:rgba(240,169,59,0.18);color:var(--gold)}
+.status-pill.cancelled,.status-pill.refunded{background:var(--line);color:var(--muted)}
 .status-pill.done{background:var(--line);color:var(--muted)}
 .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btn{flex:1;min-width:90px;padding:9px;border-radius:8px;border:none;font-weight:700;font-size:0.78rem;cursor:pointer;color:#fff}
@@ -151,6 +154,11 @@ header p{font-size:0.72rem;color:var(--muted);margin-top:2px}
 <div class="toast" id="toast"></div>
 
 <script src="offline-queue.js"></script>
+<script src="signature-pad.js"></script>
+<script src="agreement-data.js"></script>
+<script src="agreement-ui.js"></script>
+<script src="agreement-pdf.js"></script>
+<script src="apr-ops.js"></script>
 <script src="chat-alerts.js"></script>
 <script src="chat-media.js"></script>
 <script src="chat-call.js"></script>
@@ -164,10 +172,7 @@ const BACKEND = 'https://script.google.com/macros/s/AKfycbzr1KHela518-pgQ3dJyvv7
 // until the PIN is verified server-side, and only ever lives in memory for
 // this tab's session.
 let STAFF_TOKEN = null;
-// aquaticparadiserentals.com doesn't resolve yet (no DNS/CNAME set up — see
-// OPERATIONS.md §9) — using that here sent customers to a dead domain.
-// This is the real live URL until the custom domain is actually wired up.
-const FEEDBACK_BASE_URL = 'https://aquaticparadiserentals-web.github.io/aquaticparadiserentals-web/feedback.html';
+const FEEDBACK_BASE_URL = 'https://aquaticparadiserental.vacations/feedback.html';
 let pinBuffer = '';
 let bookings = [];
 let drivers = [];
@@ -212,11 +217,15 @@ async function checkPin() {
 // call alert can be answered in one tap. Off unless ticked; Sign out clears it.
 const STAFF_SESSION_KEY = 'apr_staff_session', STAFF_SESSION_MS = 12 * 3600000;
 function signOutStaff() {
-  try { localStorage.removeItem(STAFF_SESSION_KEY); } catch (e) {}
+  try { localStorage.removeItem(STAFF_SESSION_KEY); localStorage.removeItem('apr_dispatch_list'); } catch (e) {}
+  AprOps.forget();
   location.href = location.pathname;
 }
 function enterApp(token) {
     STAFF_TOKEN = token;
+    AQPQueue.retoken(token);
+    const jobHash = location.hash.match(/^#job=([\w-]{3,40})$/);
+    if (jobHash) { history.replaceState(null, '', location.pathname); openJob(jobHash[1]); }
     document.getElementById('pinScreen').style.display='none';
     document.getElementById('app').style.display='block';
     fetchDispatch();
@@ -291,12 +300,21 @@ async function fetchDispatch() {
     // The staff PIN was changed: this sign-in no longer works. Back to the PIN screen.
     if (bkData && /unauthor/i.test(bkData.error || '')) { signOutStaff(); return; }
     bookings = (bkData && bkData.ok && Array.isArray(bkData.bookings)) ? bkData.bookings : [];
+    if (bkData && bkData.ok) {
+      try { localStorage.setItem('apr_dispatch_list', JSON.stringify(bookings)); } catch (e) {}
+      AprOps.cacheJobs({ token: STAFF_TOKEN, backend: BACKEND }, bookings.filter(b => ['confirmed', 'ready', 'delivering', 'active', 'collecting'].includes(b.status)).map(b => String(b.ref)));
+    } else { // no signal: show the last list saved on this phone
+      try { bookings = JSON.parse(localStorage.getItem('apr_dispatch_list')) || []; } catch (e) {}
+      showToast('No signal. Showing the last saved list.');
+    }
     renderStaffNotes(bkData && bkData.staffNotes);
     drivers = (drvData && drvData.ok && Array.isArray(drvData.drivers)) ? drvData.drivers : [];
     render();
     ensureTracking();
   } catch (err) {
-    showToast('Could not load: '+err.message);
+    try { bookings = JSON.parse(localStorage.getItem('apr_dispatch_list')) || []; } catch (e) { bookings = []; }
+    render();
+    showToast('No signal. Showing the last saved list.');
   }
 }
 
@@ -377,12 +395,10 @@ function render() {
       ${b.notes && b.notes!=='N/A' ? `<div class="detail">📝 ${escapeHtml(b.notes)}</div>` : ''}
       ${hasLoc ? `<div class="detail">📍 Last location: <a href="${mapUrl}" target="_blank" style="color:#5fd0da">view on map</a> (${escapeHtml(b.driverLocAt)})</div>` : ''}
       ${status==='delivering' ? `<div class="detail" style="color:#ff8a70">🛰️ Auto-sharing location every minute while this tab stays open</div>` : ''}
-      <span class="status-pill ${status}">${status}</span>
+      <span class="status-pill ${status}">${AprOps.LABEL[status]||status}</span>
       <div class="actions">
-        ${status==='pending'?`<button class="btn confirm" data-ref="${ref}" onclick="setStatus(this.dataset.ref,'confirmed')">✅ Confirm</button>`:''}
-        ${status==='confirmed'?`<button class="btn" style="background:var(--coral)" data-ref="${ref}" onclick="setStatus(this.dataset.ref,'delivering')">🚚 Start Delivery</button>`:''}
-        ${status!=='done'?`<button class="btn done-btn" data-ref="${ref}" onclick="setStatus(this.dataset.ref,'done')">☑ Done</button>`:''}
-        ${status!=='done'?`<button class="btn" style="background:#3a4a5c" data-ref="${ref}" onclick="shareLocation(this.dataset.ref)">📍 Share Location</button>`:''}
+        <button class="btn confirm" data-ref="${ref}" onclick="openJob(this.dataset.ref)">Open checklist</button>
+        ${status==='delivering'?`<button class="btn" style="background:#3a4a5c" data-ref="${ref}" onclick="shareLocation(this.dataset.ref)">📍 Share Location</button>`:''}
         ${phone?`<a class="btn wa" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank">💬 Guest</a>`:''}
         ${status==='done'&&phone?`<a class="btn wa" style="background:var(--gold);color:var(--navy)" href="https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(feedbackMsg)}" target="_blank">⭐ Ask Feedback</a>`:''}
       </div>
@@ -502,20 +518,16 @@ async function saveService(key, off) {
   }
 }
 
-async function setStatus(ref, status) {
-  try {
-    const res = await fetch(BACKEND,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({
-      action:'update_status', token:STAFF_TOKEN, ref, status
-    }),signal:AbortSignal.timeout(15000)});
-    const data = await res.json();
-    if (!data || !data.ok) throw new Error((data&&data.error)||'Failed');
-    await fetchDispatch();
-    showToast('Updated ✅');
-  } catch (err) {
-    showToast('Could not update: '+err.message);
-  }
+// The rental checklist (apr-ops.js): confirm, codes, signatures, handover, return.
+function openJob(ref) {
+  AprOps.open({ ref, token: STAFF_TOKEN, role: 'staff', backend: BACKEND, by: askStaffName, onClose: fetchDispatch });
 }
-
+let namePrompted = false;
+function askStaffName() {
+  const box = document.getElementById('staffName');
+  if (box.value.trim().length < 2 && !namePrompted) { namePrompted = true; const n = prompt('Your first name (it goes on each check you do):'); setTimeout(() => { namePrompted = false; }, 500); if (n && n.trim().length > 1) { box.value = n.trim().slice(0, 20); saveStaffName(box.value); } }
+  return box.value.trim();
+}
 
 // ── GUEST CHATS (Code.gs staffGetChats / staffGetChatThread / staffChatReply) ──
 let openConvo = null;

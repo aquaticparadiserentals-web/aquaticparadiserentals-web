@@ -2,6 +2,12 @@
 
 Do these on the PC, in order. Each one says how long it takes.
 
+## Contracts & Compliance update (added 2026-12-25, waiting for owner approval)
+Branch `feature/contracts-compliance`. Not live. It includes the ⭐ update below, so if you go
+ahead with this one, do it instead of the ⭐ step.
+Steps, rollback and open decisions are in the private repo `aquatic-platform`,
+branch `docs/apr-contracts`, folder `docs/apr-contracts/` (start with DEPLOYMENT_CHECKLIST.md).
+
 ## ⭐ DO THIS FIRST: Turn on the Staff Academy, CEO password, delivery photos + Team busy switch (10 min)
 The Staff Academy pages, the CEO login, field-app delivery photos, the 25% deposit and the
 "Team busy" switch are already live (2026-12-02). They still need the Google backend updated.
