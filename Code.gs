@@ -3256,6 +3256,15 @@ function doGet(e) {
       // Public — guests see how much is left for their chosen time.
       return _json(getAvailability(p));
     }
+    if (p.action === 'storageCheck') {
+      // Public: counts only (no guest data), changes nothing.
+      return _json(storageCheck(false));
+    }
+    if (p.action === 'storageRepair') {
+      // Admin only: deletes the empty spare tabs.
+      if (!_authOk(p)) return _json({ ok: false, error: 'Unauthorized' });
+      return _json(storageCheck(true));
+    }
     if (p.action === 'getServiceStatus') {
       // Public — guests need to see what's unavailable before booking.
       return _json({ ok: true, status: getServiceStatus(), bankGuide: _bankGuideOn() });
@@ -6580,6 +6589,69 @@ function _inlineEmailPhotos(html) {
     } catch (err) { /* keeps the website address */ }
   });
   return { html: html, images: images };
+}
+
+// ── STORAGE CHECK (GET ?action=storageCheck / storageRepair) ──
+// A Google spreadsheet holds at most 10 million cells. When it is full, every
+// save fails (chat, bookings). This reports how full it is and whether a save
+// works. Repair deletes only the contracts tabs, and only while they hold
+// nothing but their header row; the contracts code makes them again when needed.
+var STORAGE_CELL_LIMIT = 10000000;
+var STORAGE_SPARE_TABS = ['AGREEMENT_VERSIONS', 'AGREEMENT_TRANSLATIONS', 'AGREEMENT_ACCEPTANCES', 'PARTICIPANTS',
+  'COMPLIANCE_LOG', 'RENTAL_RECORDS', 'PAYMENTS', 'INCIDENTS'];
+var STORAGE_TEST_TAB = '_apr_write_test';
+
+function storageCheck(repair) {
+  var msg = function (err) { return String(err && err.message ? err.message : err).slice(0, 300); };
+  var out = { ok: true, limit: STORAGE_CELL_LIMIT };
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var cells = function () { return ss.getSheets().reduce(function (n, s) { return n + s.getMaxRows() * s.getMaxColumns(); }, 0); };
+    var info = function (name) { var s = ss.getSheetByName(name); return s ? { name: name, rows: s.getLastRow(), maxRows: s.getMaxRows(), maxCols: s.getMaxColumns() } : null; };
+    out.tabs = ss.getSheets().length;
+    out.cells = cells();
+    out.bookings = info(SHEET_NAME);
+    out.chat = info(CHAT_SHEET_NAME);
+    out.spareTabs = STORAGE_SPARE_TABS.map(info).filter(Boolean);
+    try { // settings storage (passwords, PINs): Google allows about 500 KB in all
+      var all = PropertiesService.getScriptProperties().getProperties(), keys = Object.keys(all);
+      out.settings = { count: keys.length, bytes: keys.reduce(function (n, k) { return n + k.length + String(all[k]).length; }, 0), limitBytes: 500000 };
+    } catch (err) { out.settings = { error: msg(err) }; }
+    try {
+      PropertiesService.getScriptProperties().setProperty('_apr_write_test', String(Date.now()));
+      PropertiesService.getScriptProperties().deleteProperty('_apr_write_test');
+      out.canSaveSettings = true;
+    } catch (err) { out.canSaveSettings = false; out.settingsError = msg(err); }
+    if (repair) {
+      var lock = LockService.getScriptLock();
+      lock.waitLock(20000);
+      try {
+        out.removed = [];
+        out.kept = [];
+        STORAGE_SPARE_TABS.forEach(function (name) {
+          var s = ss.getSheetByName(name);
+          if (!s) return;
+          if (s.getLastRow() <= 1 && ss.getSheets().length > 1) { ss.deleteSheet(s); out.removed.push(name); }
+          else out.kept.push(name); // has data: never deleted here
+        });
+      } finally { lock.releaseLock(); }
+      out.cellsAfter = cells();
+    }
+    try {
+      var old = ss.getSheetByName(STORAGE_TEST_TAB);
+      if (old) ss.deleteSheet(old);
+      var t = ss.insertSheet(STORAGE_TEST_TAB);
+      ss.deleteSheet(t);
+      out.canSave = true;
+    } catch (err) {
+      out.canSave = false;
+      out.saveError = msg(err);
+    }
+  } catch (err) {
+    out.ok = false;
+    out.error = msg(err);
+  }
+  return out;
 }
 
 // ── HEALTH CHECK ("AI technician") ──
