@@ -6613,6 +6613,14 @@ function storageCheck(repair) {
     out.bookings = info(SHEET_NAME);
     out.chat = info(CHAT_SHEET_NAME);
     out.spareTabs = STORAGE_SPARE_TABS.map(info).filter(Boolean);
+    try { // which access the account running the backend has on this sheet (no emails shown)
+      var me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+      var has = function (list) { return list.some(function (u) { return String(u.getEmail()).toLowerCase() === me; }); };
+      out.sheetName = ss.getName();
+      out.runsAsKnown = !!me;
+      out.access = !me ? 'unknown' : (ss.getOwner() && String(ss.getOwner().getEmail()).toLowerCase() === me) ? 'owner'
+        : has(ss.getEditors()) ? 'editor' : has(ss.getViewers()) ? 'viewer' : 'none listed';
+    } catch (err) { out.accessError = msg(err); }
     try { // settings storage (passwords, PINs): Google allows about 500 KB in all
       var all = PropertiesService.getScriptProperties().getProperties(), keys = Object.keys(all);
       out.settings = { count: keys.length, bytes: keys.reduce(function (n, k) { return n + k.length + String(all[k]).length; }, 0), limitBytes: 500000 };
