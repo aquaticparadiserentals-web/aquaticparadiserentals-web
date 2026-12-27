@@ -57,6 +57,7 @@ def main():
         with sync_playwright() as p:
             br = p.chromium.launch()
             ctx, pg = H.new_page(br, net)
+            pg.add_init_script("localStorage.setItem('apr_staff_name','Kevin')")
             pg.goto(f'http://127.0.0.1:{H.WEB}/field-app.html')
             pg.wait_for_selector('input[type=password]')
             pg.fill('input[type=password]', '1357')
@@ -99,9 +100,9 @@ def main():
             ok(len(sent) < 600000, 'photo shrunk before upload (%d bytes)' % len(sent))
             for label in ['Guest present', 'Return time agreed', 'items handed over']:
                 tap(pg, f'[role=checkbox]:has-text("{label}")')
-            tap(pg, 'button:has-text("Mark delivered")')
-            pg.wait_for_timeout(1500)
-            ok('update_status' in net.calls, 'mark delivered saves the status')
+            tap(pg, 'button:has-text("Open handover checklist")')
+            pg.wait_for_selector('.ops >> text=Next step', timeout=10000)
+            ok('ccJob' in net.calls and pg.is_disabled('.ops button:text-is("Start delivery")'), 'handover opens the rental checklist, locked until the checks are done')
             ok(not pg._errs, 'no field app errors: ' + '; '.join(pg._errs))
 
             print('CEO console can view it')

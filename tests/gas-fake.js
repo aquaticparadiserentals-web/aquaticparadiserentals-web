@@ -1,7 +1,7 @@
 // In-memory fake of the Apps Script services, enough to run Code.gs.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 function makeEnv() {
-  const props = {}, cache = {}, sheets = {}, files = {};
+  const props = {}, cache = {}, sheets = {}, files = {}, mails = [];
   let uuidN = 0;
   function sheet(name) {
     const rows = [];
@@ -37,7 +37,9 @@ function makeEnv() {
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: b => Buffer.from(b).toString('base64'),
       newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes, getContentType: () => mime }),
       computeDigest: (alg, s) => Array.from(require('crypto').createHash('sha256').update(s).digest()).map(b => b > 127 ? b - 256 : b),
-      DigestAlgorithm: { SHA_256: 'sha256' },
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeHmacSha256Signature: (s, k) => Array.from(require('crypto').createHmac('sha256', k).update(s).digest()).map(b => b > 127 ? b - 256 : b),
+      formatDate: (d, tz, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : f === "yyyy-MM-dd'T'HH:mm" ? `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}` : new Intl.DateTimeFormat('en-US', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' }).format(d); },
     },
     DriveApp: {
       getFoldersByName: () => ({ hasNext: () => false }),
@@ -46,12 +48,12 @@ function makeEnv() {
       Access: {}, Permission: {},
     },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-    MailApp: { sendEmail() {} }, GmailApp: { sendEmail() {} }, ScriptApp: { getProjectTriggers: () => [] }, UrlFetchApp: { fetch() { throw new Error('no network'); } },
+    MailApp: { sendEmail() {} }, GmailApp: { sendEmail(to, subject, body, opts) { mails.push({ to, subject, body, html: opts && opts.htmlBody }); } }, ScriptApp: { getProjectTriggers: () => [] }, UrlFetchApp: { fetch() { throw new Error('no network'); } },
     Session: { getScriptTimeZone: () => 'America/St_Vincent' },
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), ctx);
-  return { ctx, props, sheets, files };
+  return { ctx, props, sheets, files, mails };
 }
 
 module.exports = { makeEnv };

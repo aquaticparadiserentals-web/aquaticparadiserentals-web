@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/><meta name="referrer" content="no-referrer"/>
+<title>Your rental agreement | Aquatic Paradise Rentals</title>
+<link rel="icon" type="image/png" href="icons/icon-48.png"/><link rel="stylesheet" href="fonts/fonts.css"/><link rel="stylesheet" href="guest-page.css"/>
+</head>
+<body>
+<main>
+<div class="top"><img src="icons/icon-192.png" alt="Aquatic Paradise Rentals"/><h1 id="h1">Your rental agreement</h1></div>
+<div id="app"><p role="status">Loading…</p></div>
+</main>
+<script src="agreement-ui.js"></script><script src="agreement-pdf.js"></script>
+<script>
+// The guest's own signed copy, opened from the private link in their email.
+const BACKEND = 'https://script.google.com/macros/s/AKfycbzr1KHela518-pgQ3dJyvv77tm9z2JWo_TTovRNys6RwYNBIUfdyJKxGF_ETzNk9m47Ww/exec';
+const { el } = AprAgree, app = document.getElementById('app'), link = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+const say = (h, p, x) => app.replaceChildren(el('div', { className: 'card' }, el('h2', {}, h), el('p', { style: 'margin:0' }, p), x || ''));
+async function start() {
+  let d; try { d = await (await fetch(BACKEND, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ccDocLink', ref: link.d, exp: link.e, key: link.k }), signal: AbortSignal.timeout(60000) })).json(); } catch (e) { d = { error: 'Offline' }; }
+  if (!d.ok) return d.error === 'Offline' ? say('No connection', 'Check your signal, then try again.', el('div', { className: 'row' }, el('button', { className: 'btn', on: { click: start } }, 'Try again'))) : say('This link can\'t be opened', d.error || '', el('div', { className: 'row' }, el('a', { className: 'btn', href: 'https://wa.me/17844963447' }, 'Message us on WhatsApp')));
+  const x = d.doc, sum = el('div', { className: 'agr-summary' }), text = el('div', { className: 'agr-text' }), msg = el('p', { className: 'err', role: 'alert' });
+  AprAgree.renderSummary(sum, [['Booking', x.ref], ['Name', x.name], ['Equipment', x.gear], ['Rental length', x.duration], ['Delivery place', x.beach], ['Total', 'XCD ' + x.total.toFixed(2)]].filter(r => r[1] && r[1] !== 'N/A'));
+  AprAgree.renderText(text, { content: x.content, version: x.version });
+  const btn = el('button', { className: 'btn', id: 'dl', on: { click: async () => { btn.disabled = true; btn.textContent = 'Making your PDF…'; msg.textContent = ''; try { AprPdf.save(await AprPdf.signed(x), 'APR-Agreement-' + x.ref + '.pdf'); } catch (e) { console.error(e); msg.textContent = 'The PDF could not be made. Check your connection and try again.'; } btn.disabled = false; btn.textContent = 'Download PDF'; } } }, 'Download PDF');
+  const who = { lead: 'Person who booked', adult: 'Adult taking part', guardian: 'Parent or guardian' };
+  app.replaceChildren(el('div', { className: 'card' }, sum, el('div', { style: 'height:14px' }), btn, msg),
+    el('div', { className: 'card' }, el('h2', {}, 'Signatures'), ...x.signatures.map(s => el('p', { style: 'margin:0 0 8px' }, el('b', {}, s.name), ' · ' + who[s.role] + (s.signsFor ? ' for ' + s.signsFor : '') + ' · ' + new Date(s.signedAt).toLocaleString())), x.pending.length ? el('p', { className: 'err', style: 'margin:0' }, 'Still to sign: ' + x.pending.map(p => p.name).join(', ')) : ''),
+    el('div', { className: 'card' }, text), el('a', { className: 'btn', href: './' }, 'Back to our website'));
+}
+start();
+</script>
+</body></html>

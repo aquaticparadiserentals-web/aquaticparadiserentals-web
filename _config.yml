@@ -10,3 +10,6 @@ exclude:
   - ACCESS-AND-RECOVERY.md
   - tests
   - tools
+  - docs
+  - agreement/master.json
+  - agreement/APR-Rental-Agreement-Blank-v2.0-DRAFT.pdf
