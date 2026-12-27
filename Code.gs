@@ -3227,6 +3227,11 @@ function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
 
+    if (p.action === 'health') {
+      // Public, read-only: is the backend up and can it reach its sheet?
+      // Answered before the lockdown check so a lockdown shows up here too.
+      return _json(healthStatus());
+    }
     if (_isLockedDown()) return _json({ ok: false, error: LOCKDOWN_MESSAGE });
     if (!_rateLimitOk('api', API_RATE_LIMIT_MAX_PER_MINUTE)) {
       return _json({ ok: false, error: 'Too many requests — please wait a minute.' });
@@ -5618,7 +5623,7 @@ var CHAT_AUTO_TOPICS = [
     text: 'You can book in a minute on the booking page (Book Now): pick gear, time and beach, and you\'ll get a booking reference. The team confirms on WhatsApp. If something is sold out at that time, the booking page shows it.' },
   { id: 'payment', label: 'payment & deposit',
     re: /\b(pay|payment|paying|card|credit|debit|cash|bank|transfer|paypal|deposit)\b/i,
-    text: 'Payment is due at the start of the rental: cash (XCD or USD) or bank transfer (Bank of St. Vincent & the Grenadines). To hold a slot early you can pay a 25% deposit by bank transfer; it is refunded in full if you cancel more than 2 hours before your start time. We send bank details privately on WhatsApp, never in public.' },
+    text: 'Payment is due at the start of the rental: cash (XCD or USD), bank transfer (Bank of St. Vincent & the Grenadines) or card arranged on WhatsApp. To hold a slot early you can pay a 25% deposit by bank transfer; it is refunded in full if you cancel more than 2 hours before your start time. We send bank details privately on WhatsApp, never in public.' },
   { id: 'cancel', label: 'cancellation & weather',
     re: /\b(cancel\w*|refund\w*|reschedul\w*|change my|weather|rain\w*|wind\w*|storm\w*|rough)\b/i,
     text: 'You can cancel free of charge up to 2 hours before your start time, and any deposit is refunded in full. Cancelling within 2 hours of the start may carry a 50% charge. If the sea is unsafe at your rental time, you choose a free rebooking or a full refund of anything paid. No refunds for returning gear early.' },
@@ -6691,6 +6696,49 @@ function _inlineEmailPhotos(html) {
     } catch (err) { /* keeps the website address */ }
   });
   return { html: html, images: images };
+}
+
+// ── PUBLIC HEALTH CHECK (GET ?action=health) ──
+// For the weekly repo check and any uptime monitor. Gives yes/no answers and
+// times only: no guest data, no settings, no secrets. The answer is kept for
+// a minute so repeated checks can't use up the Apps Script quota.
+var HEALTH_CACHE_KEY = 'public_health_v1';
+var HEALTH_TELEGRAM_STALE_MIN = 15; // Telegram is polled every minute
+
+function healthStatus() {
+  try {
+    var hit = CacheService.getScriptCache().get(HEALTH_CACHE_KEY);
+    if (hit) return JSON.parse(hit);
+  } catch (e) { /* no cache: work it out fresh */ }
+
+  var problems = [];
+  var out = { ok: true, backend: 'APR Backend v4', checkedAt: new Date().toISOString() };
+
+  out.lockedDown = _isLockedDown();
+  if (out.lockedDown) problems.push('The site is locked down.');
+
+  try {
+    out.bookingsSheet = !!SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+    if (!out.bookingsSheet) problems.push('The bookings sheet is missing.');
+  } catch (err) {
+    out.bookingsSheet = false;
+    problems.push('The Google Sheet could not be opened.');
+  }
+
+  try {
+    var lastPoll = PropertiesService.getScriptProperties().getProperty(TG_LAST_POLL_PROP) || '';
+    out.telegramLastPoll = lastPoll;
+    if (lastPoll) {
+      var mins = Math.round((Date.now() - new Date(lastPoll).getTime()) / 60000);
+      out.telegramMinutesAgo = mins;
+      if (mins > HEALTH_TELEGRAM_STALE_MIN) problems.push('Telegram has not checked for messages in ' + mins + ' minutes.');
+    }
+  } catch (err) { /* Telegram not set up: not a problem */ }
+
+  out.healthy = problems.length === 0;
+  out.problems = problems;
+  try { CacheService.getScriptCache().put(HEALTH_CACHE_KEY, JSON.stringify(out), 60); } catch (e) {}
+  return out;
 }
 
 // ── HEALTH CHECK ("AI technician") ──
