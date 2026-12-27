@@ -160,18 +160,6 @@
     }
   }
 
-  // A save the server has definitely refused is kept and shown, not resent every
-  // 30 seconds. Busy, offline and signed-out answers are worth another try.
-  function isFinalRefusal(parsed) {
-    return !!parsed && parsed.ok === false && !/offline|busy|too many|try again|went wrong|paused|unauthorized/i.test(String(parsed.error || ''));
-  }
-  async function markRefused(item, error) {
-    return withStore('readwrite', store => store.put(Object.assign({}, item, { refused: String(error).slice(0, 300) })));
-  }
-  async function list() {
-    return (await getAll()).map(i => { let b = {}; try { b = JSON.parse(i.body); } catch (e) {} return { id: i.id, ref: b.ref || '', action: b.action || 'booking', item: b.item || '', person: b.id || '', done: b.done, at: i.createdAt, refused: i.refused || '' }; });
-  }
-
   // ── drain ──
   let draining = false; // in-flight guard — never run two drains concurrently
   async function drainQueue() {
@@ -180,7 +168,6 @@
     try {
       const items = await getAll();
       for (const item of items) {
-        if (item.refused) continue;
         try {
           const res = await fetch(item.url, {
             method: 'POST',
@@ -192,10 +179,6 @@
           try { parsed = await res.json(); } catch (e) { /* leave null */ }
           if (res.ok && parsed && parsed.ok === true) {
             await removeById(item.id);
-            notifyChange();
-            global.dispatchEvent(new CustomEvent('aqp-sent', { detail: { body: JSON.parse(item.body), reply: parsed } }));
-          } else if (isFinalRefusal(parsed)) {
-            await markRefused(item, parsed.error);
             notifyChange();
           }
           // Any other outcome (still offline per the sw.js marker, or a real
@@ -229,10 +212,9 @@
       'padding:6px 12px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,0.3);' +
       'display:none;pointer-events:none;';
     document.body.appendChild(el);
-    onPendingChange(async n => {
+    onPendingChange(n => {
       if (n > 0) {
-        const bad = (await getAll()).filter(i => i.refused).length;
-        el.textContent = (n - bad ? (n - bad) + ' waiting to send' : '') + (bad ? (n - bad ? ' · ' : '') + bad + ' not accepted' : '');
+        el.textContent = '⏳ ' + n + ' waiting to send';
         el.style.display = 'block';
       } else {
         el.style.display = 'none';
@@ -254,10 +236,6 @@
     queueOrSend,
     enqueue,
     drainQueue,
-    list,
-    // After signing in again, saves waiting on this phone use the new sign-in.
-    retoken: async token => { for (const i of await getAll()) { const b = JSON.parse(i.body); if (b.token && b.token !== token) await withStore('readwrite', st => st.put(Object.assign({}, i, { body: JSON.stringify(Object.assign(b, { token })) }))); } drainQueue(); },
-    removeById: async id => { await removeById(id); notifyChange(); },
     getPendingCount,
     onPendingChange,
   };
