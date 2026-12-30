@@ -31,6 +31,7 @@ window.APR_CONFIG = {
   partners: {
     // EXAMPLE — copy this line, change it, remove the // at the start:
     // 'SEASIDE-INN': { name: 'Seaside Inn (front desk)', commissionPct: 10 },
+    'TRINITY-POINT': { name: 'Trinity Point', commissionPct: 15 },
   },
 
   // How long a guest stays credited to a partner after tapping their link
