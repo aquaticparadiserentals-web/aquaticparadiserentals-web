@@ -1,7 +1,7 @@
 // APR Service Worker v14.0
 // Everything is network-first, so upgrades need no version bump to reach phones.
 // Bumping CACHE only clears out old offline copies.
-const CACHE = 'apr-v26';
+const CACHE = 'apr-v27';
 const ASSETS = [
   // Field app: opens with no signal (staff use it at the beach).
   './field-app.html',
@@ -53,9 +53,19 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys().then(keys => {
+      // CEO Console pages opened before v23 keep asking for chats with an old
+      // sign-in, even on the lock screen, and set off security alert emails.
+      // Moving up from an older version reloads the hidden ones, once.
+      const old = keys.some(k => Number((k.match(/^apr-v(\d+)$/) || [])[1]) < 27);
+      return Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+        .then(() => self.clients.claim())
+        .then(() => old ? self.clients.matchAll({ type: 'window' }) : [])
+        // Not waited for: the reload itself needs this worker to finish activating.
+        .then(list => { list
+          .filter(c => /\/admin(\.html)?$/.test(new URL(c.url).pathname) && c.visibilityState === 'hidden')
+          .forEach(c => c.navigate(c.url).catch(() => {})); });
+    })
   );
 });
 
