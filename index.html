@@ -1595,10 +1595,11 @@ const PACKAGES = [
 
 // Float packs advertised to yachts, villas and hotels. Each one only fills in the
 // normal gear + duration, so the price always comes from GEAR (no separate price
-// to keep in step here or in Code.gs). Link straight to one with /?pack=week or /?pack=weekend.
+// to keep in step here or in Code.gs). Link straight to one with /?pack=week, /?pack=weekend or /?pack=snorkel.
 const FLOAT_PACKS = [
   { id:'week',    name:'Week Pack',    tag:'7 days', dur:'priceWK', uses:{FLC:2,FLT:2} },
   { id:'weekend', name:'Weekend Pack', tag:'2 days', dur:'priceWE', uses:{FLC:2,FLT:2} },
+  { id:'snorkel', name:'Snorkel + Float Pack', tag:'7 days', dur:'priceWK', uses:{FLC:2,FLT:2,SNK:2} },
 ];
 
 let selectedGear = {};
@@ -2109,10 +2110,10 @@ function renderFloatPacks() {
     <div class="pkg-card ${floatPackChosen(p) ? 'selected' : ''}" id="fp-${p.id}" role="button" tabindex="0" onclick="selectFloatPack('${p.id}')" ${why ? 'style="opacity:0.6;cursor:default"' : ''}>
       <div class="pkg-info">
         <div class="pkg-name">${p.name} <span class="pkg-tag">${p.tag}</span></div>
-        <div class="pkg-desc">2× Floating Lounge Chairs + 2× Floating Tubes + Life Jackets</div>
+        <div class="pkg-desc">${Object.entries(p.uses).map(([id, q]) => q + '× ' + GEAR.find(g => g.id === id).name + (q > 1 ? 's' : '')).join(' + ')} + Life Jackets</div>
         ${why ? `<div class="unavail">${why}</div>` : ''}
       </div>
-      <div class="pkg-price">XCD ${floatPackPrice(p)}</div>
+      <div class="pkg-price">XCD ${floatPackPrice(p).toLocaleString('en-US')}<div style="font-size:.8rem;font-weight:600;opacity:.75;text-align:right">about US$${Math.round(floatPackPrice(p) / 2.7)}</div></div>
     </div>`;
   }).join('');
 }
