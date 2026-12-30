@@ -61,5 +61,14 @@ check('unknown gear is not priced', ctx._expectedTotal('Jet Ski', '1 Hour') === 
 check('a negative quantity is not priced', ctx._expectedTotal('Paddle Board x-2', '1 Hour') === null);
 for (let i = 0; i < 6; i++) for (const id of ['SUP', 'KAY2', 'SNK', 'FLT', 'KAY']) check(`${id} longer never costs less (${LENGTHS[i]})`, APPROVED[id][i + 1] > APPROVED[id][i]);
 
+// The WhatsApp quick reply is copied by hand, so check it still says the same prices.
+const guide = fs.readFileSync(path.join(root, 'WHATSAPP-AUTOREPLY.md'), 'utf8');
+const both = (n) => `US$${Math.round(n / 2.7)} (XCD ${n})`;
+for (const [label, id] of [['Paddle board', 'SUP'], ['Snorkel set', 'SNK'], ['Floating tube', 'FLT'], ['Floating lounge chair', 'FLC']])
+  check(`WhatsApp guide ${label}`, guide.includes(`${label}: ${both(APPROVED[id][4])} / ${both(APPROVED[id][6])}`));
+check('WhatsApp guide Chill Day', guide.includes(both(2 * APPROVED.FLC[4] + 2 * APPROVED.FLT[4])));
+check('WhatsApp guide Float Week', guide.includes(both(2 * APPROVED.FLC[6] + 2 * APPROVED.FLT[6])));
+check('WhatsApp guide Family Package', guide.includes(both(PACKAGES['Family Package'][0])));
+
 console.log(`${passed}/${passed + failed} price checks passed`);
 process.exit(failed ? 1 : 0);

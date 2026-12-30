@@ -13,7 +13,7 @@ Growth idea #6 from OPERATIONS.md: cut the repetitive pre-booking back-and-forth
 **Settings → Business tools → Greeting message → ON**, paste:
 
 > 🌊 Welcome to Aquatic Paradise Rentals — Bequia!
-> Paddle boards, kayaks & snorkel gear on Princess Margaret Beach.
+> Paddle boards, floats & snorkel gear, delivered free to the beach.
 >
 > ⚡ Fastest way to book: https://aquaticparadiserental.vacations/
 >
@@ -35,21 +35,19 @@ Growth idea #6 from OPERATIONS.md: cut the repetitive pre-booking back-and-forth
 **Settings → Business tools → Quick replies → +** for each:
 
 **Shortcut: `/prices`**
-> 💰 Our rates (XCD):
+> 💰 Full day / 7 days:
 >
-> 🏄 Paddle Board — $25/30min · $40/hr · $110 half-day
-> 🚣 Kayak Single — $20/30min · $35/hr · $90 half-day
-> 🚣 Kayak Double — $30/30min · $50/hr · $130 half-day
-> 🤿 Snorkel Set — $15/30min · $25/hr · $60 half-day
-> 🏊 Floater — $15/30min · $25/hr
+> 🏄 Paddle board: US$44 (XCD 120) / US$193 (XCD 520)
+> 🤿 Snorkel set: US$20 (XCD 55) / US$85 (XCD 230)
+> 🏊 Floating tube: US$17 (XCD 45) / US$67 (XCD 180)
+> 🛟 Floating lounge chair: US$7 (XCD 20) / US$33 (XCD 90)
 >
-> 📦 Packages:
-> 💑 Explorer Duo (2 boards + 2 snorkels, 1hr) — $120
-> 👨‍👩‍👧‍👦 Family Wave (2 kayaks + 4 snorkels + 2 floaters, 2hr) — $200
-> 🏄 Adventure Set (board + kayak + 2 snorkels, 2hr) — $160
-> 💑 Couple Explorer (double kayak + 2 snorkels, 2hr) — $130
+> 📦 Packs:
+> Chill Day (2 lounge chairs + 2 tubes, 1 day): US$48 (XCD 130)
+> Float Week (2 lounge chairs + 2 tubes, 7 days): US$200 (XCD 540)
+> Family Package (2 boards + 1 tube + 1 snorkel set, 1 day): US$106 (XCD 285)
 >
-> Full rates & booking: https://aquaticparadiserental.vacations/
+> Life jackets are free. All prices & booking: https://aquaticparadiserental.vacations/
 
 **Shortcut: `/hours`**
 > 🕐 Open daily 8:00 AM – 6:00 PM
@@ -80,5 +78,5 @@ Growth idea #6 from OPERATIONS.md: cut the repetitive pre-booking back-and-forth
 
 ## Keep it honest
 
-- **Prices in the quick replies are copied from `index.html`'s `GEAR`/`PACKAGES` arrays as of 2026-07-09.** If rates change in the app, update the `/prices` quick reply too — this is the one place content can drift, so it's listed here deliberately.
+- **Prices in the quick replies are copied from `index.html`'s `GEAR`/`PACKAGES` arrays as of 2026-12-30.** If rates change in the app, update the `/prices` quick reply too: `tests/prices.test.js` checks this file and fails if they drift apart.
 - Greeting + away messages only auto-send; quick replies still need a human tap. That's the point — zero risk of a bot mis-quoting a guest, and staff answer any question in one tap instead of typing.
