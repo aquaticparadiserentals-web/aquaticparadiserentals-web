@@ -3163,6 +3163,9 @@ const CHAT_FAQ = [
     a:() => 'Swimwear, sunscreen, a hat and drinking water. Leave anything you do not want wet on the beach. Please keep the gear in the shade when you are not using it: the sun can overheat inflatable boards.' },
   { id:'tours', q:'Do you do guided tours?', keys:/\b(tours?|guides?|guided|trips?|excursions?|snorkel spots?|where to snorkel)\b/i,
     a:() => TOURS_ENABLED ? 'Yes, we run guided tours from our safety boat. Tell us your group size and day and we will send the details.' : 'Guided tours are not available right now. You can rent paddle boards and snorkel gear, and we can tell you about good spots nearby.' },
+  { id:'floats', q:'Are the floats strong?', keys:/\b(strong|stronger|sturdy|durable|quality|reliable|tough|flimsy|pool (floats?|toys?)|weight|heavy|hold (me|us)|pop|burst|why (the |these |do you use |you use )?(river )?tubes?)\b/i,
+    a:() => 'Ours are river tubes, not pool floats. They are made for rocks and moving water, so a calm bay is easy for them. The material is made to resist punctures, and you sit in the tube, not on top of it. Each float has its own weight limit, so message us if you want to check it. A float is not a life jacket, so we include those free.',
+    action:{ label:'See float packs', fn:"toggleHelp();switchTab('book');document.getElementById('floatPackList').scrollIntoView({behavior:'smooth',block:'center'})" } },
   { id:'group', q:'Do you give group discounts?', keys:/\b(group|groups|discount|deal|deals|party|wedding|team|crew)\b/i,
     a:() => 'Yes, we offer group discounts. Tell us how many people, what gear and which day, and we will send you a price.' },
   { id:'waiver', q:'Do I need to sign anything?', keys:/\b(waiver|sign|signature|id|passport|license|licence|document|documents)\b/i,
@@ -3174,7 +3177,7 @@ const CHAT_FAQ = [
 const CHAT_CHIPS = ['prices', 'available', 'where', 'beginner', 'kids', 'weather', 'cancel', 'pay'];
 
 // Most specific topics first, so "weather today" is about weather, not availability.
-const CHAT_MATCH_ORDER = ['weather', 'cancel', 'damage', 'pay', 'prices', 'kids', 'lifejacket', 'beginner', 'waiver', 'group', 'tours', 'hours', 'bring', 'where', 'available'];
+const CHAT_MATCH_ORDER = ['floats', 'weather', 'cancel', 'damage', 'pay', 'prices', 'kids', 'lifejacket', 'beginner', 'waiver', 'group', 'tours', 'hours', 'bring', 'where', 'available'];
 function chatFaqFor(text) {
   for (const id of CHAT_MATCH_ORDER) { const f = CHAT_FAQ.find(x => x.id === id); if (f && f.keys.test(text)) return f; }
   return null;
