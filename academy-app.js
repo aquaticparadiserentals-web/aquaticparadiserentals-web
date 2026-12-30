@@ -230,6 +230,15 @@
 
   // ── sync ───────────────────────────────────────────────────────────
   let syncTimer = null;
+  // The sign-in was replaced (new PIN or CEO password). Stop asking the server every
+  // minute, or it emails the owner a "failed auth attempts" alert each hour.
+  // Saved progress stays on the phone and goes up after the next sign-in.
+  function sessionExpired() {
+    S.token = null; S.expired = true;
+    try { localStorage.removeItem(STAFF_SESSION_KEY); sessionStorage.removeItem(OWNER_KEY); } catch (e) {}
+    toast('Please sign in again. Your progress is safe on this phone.', 5000);
+    renderSync();
+  }
   function queueSync() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1500); }
   async function sync(force) {
     if (S.syncing || !S.token) return;
@@ -242,6 +251,7 @@
       for (let i = 0; i < pending.length; i += 40) {
         const batch = pending.slice(i, i + 40);
         const r = await api('academySync', { events: batch });
+        if (r && r.error === 'Unauthorized') { sessionExpired(); return; }
         if (!r || !r.ok) throw new Error((r && r.error) || 'Sync failed');
         const acc = new Set(r.accepted || []);
         store.d.events.forEach(e => { if (acc.has(e.id)) e.synced = true; });
@@ -249,9 +259,11 @@
       }
       if (S.role === 'owner') {
         const r = await api('academyOverview', {}, 30000);
+        if (r && r.error === 'Unauthorized') { sessionExpired(); return; }
         if (r && r.ok) { S.overview = r; S.content = r.content || {}; S.settings = r.settings || {}; S.roster = r.roster || S.roster; }
       } else {
         const r = await api('academyState', { staffId: S.trainee && S.trainee.id }, 30000);
+        if (r && r.error === 'Unauthorized') { sessionExpired(); return; }
         if (r && r.ok) {
           S.content = r.content || {}; S.settings = r.settings || {}; S.inventory = r.inventory || S.inventory;
           if (S.trainee) S.remote[S.trainee.id] = r.events || [];
@@ -276,6 +288,7 @@
   }
   function syncState() {
     const pending = store.d.events.filter(e => !e.synced).length;
+    if (S.expired) return ['offline', 'Sign in again'];
     if (!navigator.onLine) return ['offline', pending ? pending + ' waiting · offline' : 'Offline'];
     if (S.backend === 'missing') return ['local', 'Saved on this phone'];
     if (S.syncing) return ['pending', 'Syncing…'];
@@ -485,7 +498,7 @@
     enter(role === 'admin' ? 'owner' : 'staff', r.token);
   }
   function enter(role, token) {
-    S.role = role; S.token = token;
+    S.role = role; S.token = token; S.expired = false;
     if (role === 'staff') { try { localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify({ token, until: Date.now() + STAFF_SESSION_MS })); } catch (e) {} }
     else { try { sessionStorage.setItem(OWNER_KEY, JSON.stringify({ token, until: Date.now() + OWNER_SESSION_MS })); } catch (e) {} }
     store.d.lastLogin = { role, at: Date.now() }; store.save();
@@ -1316,14 +1329,14 @@
     ceoSubmit() { const el = document.getElementById('ceoPass'); S.pin = el ? el.value : ''; if (S.pin) checkPin(); },
     pin(d) { if (d === 'clr') S.pin = ''; else if (d === 'del') S.pin = S.pin.slice(0, -1); else if (S.pin.length < 4) S.pin += d; viewSignIn(); if (S.pin.length === 4) checkPin(); },
     offline() { S.role = 'staff'; S.token = null; route(); },
-    signOut() { try { localStorage.removeItem(STAFF_SESSION_KEY); sessionStorage.removeItem(OWNER_KEY); } catch (e) {} S.role = null; S.token = null; location.hash = ''; route(); },
+    signOut() { try { localStorage.removeItem(STAFF_SESSION_KEY); sessionStorage.removeItem(OWNER_KEY); } catch (e) {} S.role = null; S.token = null; S.expired = false; location.hash = ''; route(); },
     switchTrainee() { S.trainee = null; store.d.trainee = null; store.save(); route(); },
     pickTrainee(id) {
       if (id) { const r = S.roster.find(x => x.id === id); S.trainee = { id: r.id, name: r.name }; }
       else { const n = ($('#whoName').value || '').trim(); if (n.length < 2) { toast('Type your name'); return; } S.trainee = { id: 'name-' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: n }; }
       store.d.trainee = S.trainee; store.save(); location.hash = '#/home'; route(); sync();
     },
-    syncNow() { if (!navigator.onLine) { toast('No signal. Progress is safe on this phone.'); return; } sync(true); toast('Syncing…'); },
+    syncNow() { if (S.expired) { UI.signOut(); return; } if (!navigator.onLine) { toast('No signal. Progress is safe on this phone.'); return; } sync(true); toast('Syncing…'); },
     offlineSave: downloadAllForOffline,
     zoom(src, alt) { zoomLevel = 1; const i = $('#lbImg'); i.src = src; i.alt = alt || ''; $('#lbCap').textContent = alt || ''; i.style.transform = ''; i.style.width = Math.min(window.innerWidth, 1200) + 'px'; $('#lightbox').classList.add('on'); },
     async zoomMedia(id, alt) { const u = await mediaUrl(id); if (u) UI.zoom(u, alt); },

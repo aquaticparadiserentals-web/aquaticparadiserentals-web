@@ -71,7 +71,7 @@ const ref = params.get('ref') || '';
 // Paste your Google review link here once you have it (Google Maps → your
 // listing → Share → Write a review, or Business Profile → Get more reviews).
 // Left blank until then — the review-ask button simply won't show.
-const GOOGLE_REVIEW_URL = 'https://maps.app.goo.gl/6D6GsDmnhGfuNrLP8';
+const GOOGLE_REVIEW_URL = 'https://g.page/r/Ce4inVi3MLKAEBM/review';
 
 let rating = 0;
 const starsEl = document.getElementById('stars');
@@ -106,7 +106,7 @@ submitBtn.addEventListener('click', async () => {
     document.getElementById('doneCard').style.display = 'block';
     if (data.queued) {
       document.getElementById('doneMsg').textContent = "Saved — will send once you're back online. Thanks for renting with us in Bequia 🌊";
-    } else if (rating >= 4 && GOOGLE_REVIEW_URL) {
+    } else if (GOOGLE_REVIEW_URL) { // every guest is asked: Google doesn't allow asking only the happy ones
       const btn = document.getElementById('googleReviewBtn');
       btn.href = GOOGLE_REVIEW_URL;
       btn.style.display = 'block';

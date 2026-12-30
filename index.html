@@ -676,6 +676,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
         <option>Princess Margaret Beach</option>
         <option>Lower Bay</option>
         <option>Friendship Bay</option>
+        <option value="Port Elizabeth Harbour (pick up)">Port Elizabeth Harbour (pick up)</option>
       </select>
       <label for="qbGear">Gear</label>
       <select id="qbGear"><option value="">Choose gear</option></select>
@@ -705,6 +706,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
         <option>Princess Margaret Beach</option>
         <option>Lower Bay</option>
         <option>Friendship Bay</option>
+        <option value="Port Elizabeth Harbour (pick up)">Port Elizabeth Harbour (pick up)</option>
       </select>
     </div>
     <div class="section-title" data-i18n="step1_title">2 · Choose Your Gear</div>
@@ -715,6 +717,9 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
 
     <div class="section-title" data-i18n="step1b_title">Or Choose a Package</div>
     <div class="pkg-list" id="pkgList"></div>
+
+    <div class="section-title">Float packs for yachts &amp; villas</div>
+    <div class="pkg-list" id="floatPackList"></div>
 
     <div class="section-title" data-i18n="step2_title">3 · Duration</div>
     <div class="duration-grid" id="durGrid"></div>
@@ -872,7 +877,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
       <p>Read what guests say about us on Google, or leave a review after your rental.</p>
       <div class="reviews-actions">
         <a class="hero-btn hero-btn-dark" href="https://maps.app.goo.gl/6D6GsDmnhGfuNrLP8" target="_blank" rel="noopener">Read our Google reviews</a>
-        <a class="reviews-link" href="https://maps.app.goo.gl/6D6GsDmnhGfuNrLP8" target="_blank" rel="noopener">Leave a review</a>
+        <a class="reviews-link" href="https://g.page/r/Ce4inVi3MLKAEBM/review" target="_blank" rel="noopener">Leave a review</a>
       </div>
     </div>
   </section>
@@ -1585,6 +1590,14 @@ const PACKAGES = [
   { id:'PKG_DUO',  name:'Paddle Board + Snorkel Duo', desc:'1× Paddle Board + 2× Snorkel Gear Sets + Life Jackets', price:195, duration:'Full Day', uses:{SUP:1,SNK:2} },
 ];
 
+// Float packs advertised to yachts, villas and hotels. Each one only fills in the
+// normal gear + duration, so the price always comes from GEAR (no separate price
+// to keep in step here or in Code.gs). Link straight to one with /?pack=week or /?pack=weekend.
+const FLOAT_PACKS = [
+  { id:'week',    name:'Week Pack',    tag:'7 days', dur:'priceWK', uses:{FLC:2,FLT:2} },
+  { id:'weekend', name:'Weekend Pack', tag:'2 days', dur:'priceWE', uses:{FLC:2,FLT:2} },
+];
+
 let selectedGear = {};
 let selectedDuration = DURATIONS[1]; // default 1 hour
 const lowestPrice = (g) => Math.min(...DURATIONS.map(d => g[d.key]).filter(Boolean));
@@ -2079,6 +2092,39 @@ function renderPackages() {
   }).join('');
 }
 
+function floatPackPrice(p) { return Object.entries(p.uses).reduce((n, [id, q]) => n + q * GEAR.find(g => g.id === id)[p.dur], 0); }
+function floatPackChosen(p) {
+  return !selectedPackage && selectedDuration.key === p.dur && Object.keys(selectedGear).length === Object.keys(p.uses).length &&
+    Object.entries(p.uses).every(([id, q]) => selectedGear[id] === q);
+}
+function renderFloatPacks() {
+  const el = document.getElementById('floatPackList');
+  if (!el) return;
+  el.innerHTML = FLOAT_PACKS.map(p => {
+    const why = packageBlockReason(p);
+    return `
+    <div class="pkg-card ${floatPackChosen(p) ? 'selected' : ''}" id="fp-${p.id}" role="button" tabindex="0" onclick="selectFloatPack('${p.id}')" ${why ? 'style="opacity:0.6;cursor:default"' : ''}>
+      <div class="pkg-info">
+        <div class="pkg-name">${p.name} <span class="pkg-tag">${p.tag}</span></div>
+        <div class="pkg-desc">2× Floating Lounge Chairs + 2× Floating Tubes + Life Jackets</div>
+        ${why ? `<div class="unavail">${why}</div>` : ''}
+      </div>
+      <div class="pkg-price">XCD ${floatPackPrice(p)}</div>
+    </div>`;
+  }).join('');
+}
+function selectFloatPack(id) {
+  const p = FLOAT_PACKS.find(x => x.id === id);
+  if (!p) return;
+  const why = packageBlockReason(p);
+  if (why) { showToast(why, 'warn'); return; }
+  const off = floatPackChosen(p);
+  selectedPackage = null;
+  selectedGear = off ? {} : Object.assign({}, p.uses);
+  renderPackageUI();
+  selectDuration(DURATIONS.findIndex(d => d.key === p.dur)); // also redraws gear, total and stock
+}
+
 function renderPackageUI() {
   PACKAGES.forEach(p => {
     const el = document.getElementById('pkg-'+p.id);
@@ -2140,6 +2186,7 @@ function getTotal() {
 }
 
 function updateSummary() {
+  renderFloatPacks();
   const total = getTotal();
   const hasItems = selectedPackage || Object.keys(selectedGear).length > 0;
   const emptyEl = document.getElementById('summaryEmpty');
@@ -2894,6 +2941,15 @@ function pickGear(id) {
   if (!selectedGear[id]) changeQty(id, 1);
   document.getElementById('gc-'+id)?.scrollIntoView({behavior:'smooth', block:'center'});
 }
+
+// Ads and emails link to /?pack=week or /?pack=weekend: open with that pack already chosen.
+window.addEventListener('load', () => {
+  let id = null;
+  try { id = new URLSearchParams(location.search).get('pack'); } catch (e) {}
+  if (!FLOAT_PACKS.some(p => p.id === id)) return;
+  selectFloatPack(id);
+  document.getElementById('floatPackList')?.scrollIntoView({ block: 'center' });
+});
 
 // Quick-book card fills the real form fields, then hands over to it.
 function quickBook(e) {

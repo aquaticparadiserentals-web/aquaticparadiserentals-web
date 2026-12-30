@@ -4260,6 +4260,11 @@ function chatAgo(iso) {
 async function fetchChats(quiet) {
   try {
     const d = await chatsApi({ action: 'getChats' });
+    if (d && d.error === 'Unauthorized') { // old sign-in: stop asking, or it triggers security alerts
+      clearInterval(chatWatchTimer); stopChatsPolling(); stopDispatchPolling();
+      showToast('Please refresh and sign in again', 'warn');
+      return;
+    }
     if (!d || !d.ok) throw new Error();
     chatsCache = d.chats || [];
     checkNewGuestMessages(chatsCache);
