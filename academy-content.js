@@ -41,7 +41,7 @@
       damage: [sv('dmg-board', 'Drawing of common paddleboard damage: seam lifting, pinhole leak with bubbles, cracked fin box, peeling deck pad')],
       clean: ['Rinse top and bottom with fresh water.', 'Rinse sand out of the valve and fin box.', 'Wipe dry in the shade.'],
       store: ['Never in the sun. Shade or water only.', 'If stored inflated, let out a little air so heat cannot over-pressure it.', 'Keep each board with its own fin, leash and paddle — never mix sets.'],
-      specs: { verified: false, owner: ['8 boards, each with its own name, fin set and paddle (see Fleet list).', 'Recorded sizes: Rainbow Snake 10\'; Sea Turtle 10\'6"; Horizon (yellow, pink) 11\'; Manta Ray ×3 10\' × 32" × 6"; Sunshine 11\' × 33" × 6".'], note: 'Pressure and weight limits: read them from the label on each board and enter them in the Studio. Do not guess.' },
+      specs: { verified: false, owner: ['6 boards in service (Dec 2026), each with its own name, fin set and paddle (see Fleet list).', 'Recorded sizes: Rainbow Snake 10\'; Sea Turtle 10\'6"; Horizon (yellow, pink) 11\'; Manta Ray ×3 10\' × 32" × 6"; Sunshine 11\' × 33" × 6".'], note: 'Pressure and weight limits: read them from the label on each board and enter them in the Studio. Do not guess.' },
     },
     {
       id: 'seat', name: 'Convertible kayak seats (for paddleboards)', group: 'Boards & boats', code: '—', inventory: null, service: 'SUP',
@@ -198,7 +198,7 @@
       steps: [
         { t: 'Who we are', c: 'Aquatic Paradise Rentals rents water-sports gear in Bequia. We deliver to the beach, villas and yachts.', icon: 'home' },
         { t: 'Who our guests are', c: 'Mostly visitors and yacht guests. Many are first-timers. They expect a smooth, friendly, high-quality service.', icon: 'user' },
-        { t: 'Where we work', c: 'Princess Margaret Beach, Lower Bay and Friendship Bay, plus delivery around Admiralty Bay.', icon: 'map' },
+        { t: 'Where we work', c: 'Princess Margaret Beach, Lower Bay and Friendship Bay, plus delivery around Admiralty Bay. Some customers pick up at Port Elizabeth Harbour.', icon: 'map' },
         { t: 'What we rent', c: 'Paddleboards, snorkel sets, floating tubes, floating lounge chairs and beach paddle games. Kayaks are coming soon.', img: ph('snorkel-set', 'Snorkel set: mask, snorkel and fins') },
         { t: 'Life jackets are free', c: 'Every rental gets life jackets at no charge. It is never an extra.', icon: 'vest' },
         { t: 'How a booking moves', c: 'Guest books online → Pending → we Confirm → we Deliver → Done.', img: sh('dispatch-list', 'Staff app list of bookings with status labels') },
@@ -242,7 +242,7 @@
       objective: 'Name every item we rent, read its inventory code, and keep each board with its own fin, leash and paddle.',
       steps: [
         { t: 'Every item has a code', c: 'PB = paddleboard, KY = kayak, SK = snorkel set, FL = floater, LJ-A = adult life jacket, LJ-K = kids\' life jacket.', icon: 'list' },
-        { t: 'Boards have names', c: 'Rainbow Snake, Sea Turtle, Horizon (yellow and pink), three Manta Rays and Sunshine. Each is a PB number.', img: ph('sup-sage', 'Green Sea Turtle style paddleboard') },
+        { t: 'Boards have names', c: 'Each board has a name, like Rainbow Snake or Sea Turtle, and a PB number. Check the Gear library for the boards in service now.', img: ph('sup-sage', 'Green Sea Turtle style paddleboard') },
         { t: 'Matched sets', c: 'Each board has its own fin, leash and paddle. Never mix parts between boards.', img: sv('dg-isup', 'Labelled paddleboard drawing') },
         { t: 'Snorkel sets', c: 'One set = mask + snorkel + fins.', img: ph('snorkel-set', 'Mask, snorkel and fins') },
         { t: 'Floats and games', c: 'Floating tubes, floating lounge chairs and beach paddle game sets (2 paddles + 1 ball).', img: ph('lounge', 'Floating lounge chair') },
@@ -346,7 +346,7 @@
         { t: 'Stay in the safe area', c: 'Guests stay inside the designated area unless staff say otherwise. Watch for boat traffic.', img: sv('sc-zone', 'Safe area drawing') },
         { t: 'Wind picks up? Call them in', c: 'If wind rises during a rental, call or signal the renter back early. Use the walkie-talkie or phone.', icon: 'phone' },
         { t: 'Storm or lightning', c: 'Everyone off the water straight away.', icon: 'alert', warn: 'Do not wait for the rental time to end.' },
-        { t: 'Emergency numbers', c: 'SVG Coast Guard 784-457-1648 · Bequia Hospital 784-458-3294 · Bequia Police 784-458-3350. They are also on the rules page.', icon: 'first-aid' },
+        { t: 'Emergency numbers', c: 'Police, fire and Coast Guard: 999 or 911 · Bequia Hospital 784-458-3294 · Bequia Police 784-458-3350. They are also on the rules page.', icon: 'first-aid' },
       ],
       compare: [
         { title: 'Safe and unsafe guest behaviour on the water', good: { img: sv('cmp-behave-good', 'Guest wearing a life jacket paddling inside the marked area'), c: 'Life jacket on, inside the area, leash on.' }, bad: { img: sv('cmp-behave-bad', 'Guest without a life jacket paddling far out near a boat'), c: 'No life jacket, outside the area, near boats.' } },
@@ -478,14 +478,14 @@
       steps: [
         { t: 'Most guests sign online', c: 'The booking page asks them to sign with a finger or type their name.', img: sh('booking-waiver', 'Online waiver and signature pad') },
         { t: 'Not signed yet?', c: 'At handover, the guest signs in the field app.', img: sh('field-handover', 'Field app in-person signature') },
-        { t: 'Children', c: 'A paying adult signs for any child in the group.', icon: 'user' },
+        { t: 'Children', c: 'A parent or guardian signs for each child. If neither is there, ask Delroy first.', icon: 'user' },
         { t: 'No waiver, no gear', c: 'Never hand over gear without a signed waiver.', icon: 'shield' },
       ],
       compare: [],
       safetyNotes: ['No signed waiver — no gear. No exceptions.'],
       quiz: [
         mcq('A guest arrives without a signed waiver. What do you do?', ['Hand over the gear anyway', 'Have them sign in the field app first', 'Sign it for them', 'Cancel the booking'], 1, 'They sign in person in the field app before handover.', { scenario: true }),
-        mcq('Who signs for a 10-year-old?', ['The child', 'The staff member', 'A paying adult in the group', 'Nobody'], 2, 'A paying adult signs for children.'),
+        mcq('Who signs for a 10-year-old?', ['The child', 'The staff member', 'Their parent or guardian', 'Nobody'], 2, 'A parent or guardian signs for a child.'),
       ],
       practical: ['Complete a waiver signature in the Sandbox.'],
       sandbox: 'waiver',
@@ -622,7 +622,7 @@
       objective: 'Respond to an incident in the right order — safety first — and report it fully.',
       steps: [
         { t: 'Make it safe', c: 'Get people out of danger without putting yourself in danger.', icon: 'shield' },
-        { t: 'Call for help', c: 'Emergency: 999/911 or Coast Guard 784-457-1648. Bequia Hospital 784-458-3294.', img: sv('dg-acc', 'Phone, walkie-talkie and first aid kit') },
+        { t: 'Call for help', c: 'Call 999 or 911 for police, fire and Coast Guard. Bequia Hospital 784-458-3294.', img: sv('dg-acc', 'Phone, walkie-talkie and first aid kit') },
         { t: 'First aid within your training', c: 'Only what you are trained to do. Our CPR guide is in the app.', icon: 'first-aid' },
         { t: 'Tell Delroy', c: 'As soon as people are safe.', icon: 'whatsapp' },
         { t: 'Write it down', c: 'Who, what, when, where, witnesses, photos, gear codes — while you remember.', img: sv('sc-incident', 'Incident report card') },

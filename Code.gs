@@ -978,8 +978,8 @@ function _readJsonProp(key, fallback) {
 }
 
 // Used until the owner saves counts in admin (then the saved counts win).
-// Owner's count of 2 Nov 2026. Snorkel sets stay at the safe 7 until the fins are counted.
-var DEFAULT_STOCK = { SUP: { total: 8, repair: 0 }, KAY: { total: 4, repair: 0 }, KAY2: { total: 2, repair: 0 }, SNK: { total: 7, repair: 0 },
+// Owner's count of 2 Nov 2026; paddle boards recounted as 6 on 30 Dec 2026. Snorkel sets stay at the safe 7 until the fins are counted.
+var DEFAULT_STOCK = { SUP: { total: 6, repair: 0 }, KAY: { total: 4, repair: 0 }, KAY2: { total: 2, repair: 0 }, SNK: { total: 7, repair: 0 },
   FLT: { total: 12, repair: 0 }, FLC: { total: 4, repair: 0 }, BPG: { total: 2, repair: 0 }, LJ: { total: 17, repair: 0 },
   // Dec 2026 beach gear: 0 until the owner counts them in Stock & Deals (they can't be switched on at 0).
   RNT: { total: 0, repair: 0 }, VBL: { total: 0, repair: 0 }, CRH: { total: 0, repair: 0 }, PKL: { total: 0, repair: 0 },

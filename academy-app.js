@@ -509,7 +509,12 @@
     const done = pub.filter(l => ['complete', 'signed_off', 'awaiting_signoff'].includes(lessonProgress(l, evs).state));
     const todayPlan = ti.started ? A.trialPlan.find(p => p.day === ti.day) : null;
     const todays = todayPlan ? todayPlan.lessons.map(lessonById).filter(Boolean) : [];
-    const next = (assigned.length ? assigned : pub).find(l => !['complete', 'signed_off', 'awaiting_signoff'].includes(lessonProgress(l, evs).state));
+    // Short path for people who already work here: the daily job first, the rest after.
+    const START = ['L11', 'L13', 'L16', 'L17', 'L12', 'L24'];
+    const starters = START.map(lessonById).filter(visible);
+    const mine = assigned.length ? assigned : pub;
+    const order = ti.started ? mine : starters.filter(l => mine.includes(l)).concat(mine.filter(l => !START.includes(l.id)));
+    const next = order.find(l => !['complete', 'signed_off', 'awaiting_signoff'].includes(lessonProgress(l, evs).state));
     const cl = clearances(id);
     shell(`
       <div class="hero"><img src="img/academy/photo/hero-960.webp" alt="Our paddleboards on the beach" width="960" height="640"/>
@@ -522,17 +527,22 @@
       </div>
       ${!pub.length ? `<div class="banner info" style="margin-top:12px">No lessons are published yet. Delroy is reviewing them — check back soon. You can still use Gear, Practice and the Sandbox.</div>` : ''}
       ${todays.length ? `<h2>Today's lessons</h2>${todays.map(l => lessonRow(l, evs)).join('')}<p class="small muted">Training happens during your paid working hours.</p>` : ''}
-      <h2>Explore</h2>
+      ${!todays.length && starters.length ? `<h2>Start here: ${starters.length} short lessons</h2>${starters.map(l => lessonRow(l, evs)).join('')}` : ''}
+      <h2>Every day</h2>
       <div class="tiles">
-        <a class="tile" href="#/lessons"><span class="ic">${ico('book')}</span><b>Lessons</b><span>All 25 visual lessons</span></a>
+        <a class="tile" href="dispatch.html"><span class="ic">${ico('phone')}</span><b>Bookings</b><span>Open the staff app</span></a>
+        <a class="tile" href="#/tool/shift"><span class="ic">${ico('whatsapp')}</span><b>Shift report</b><span>Send your end-of-day report</span></a>
+        <a class="tile" href="#/tool/cash"><span class="ic">${ico('calc')}</span><b>Cash counter</b><span>Count and reconcile</span></a>
         <a class="tile" href="#/gear"><span class="ic">${ico('board')}</span><b>Gear library</b><span>Photos, parts, checks</span></a>
+      </div>
+      <details class="card" style="margin-top:16px"><summary style="font-weight:800;min-height:32px;cursor:pointer">More training</summary>
+      <div class="tiles" style="margin-top:12px">
+        <a class="tile" href="#/lessons"><span class="ic">${ico('book')}</span><b>Lessons</b><span>All 25 visual lessons</span></a>
         <a class="tile" href="#/walk"><span class="ic">${ico('phone')}</span><b>App walkthroughs</b><span>Which button to tap</span></a>
         <a class="tile" href="#/sandbox"><span class="ic">${ico('tool')}</span><b>Practice sandbox</b><span>Demo data — safe to try</span></a>
         <a class="tile" href="#/videos"><span class="ic">${ico('video')}</span><b>Videos</b><span>Owner demonstrations</span></a>
         <a class="tile" href="#/trial"><span class="ic">${ico('cash')}</span><b>My trial</b><span>Plan, terms, earnings</span></a>
-        <a class="tile" href="#/tool/shift"><span class="ic">${ico('whatsapp')}</span><b>Shift report</b><span>Send your end-of-day report</span></a>
-        <a class="tile" href="#/tool/cash"><span class="ic">${ico('calc')}</span><b>Cash counter</b><span>Count and reconcile</span></a>
-      </div>
+      </div></details>
       <h2>Duties you can do alone</h2>
       <div class="card"><p class="small muted" style="margin-top:0">Safety duties need Delroy's sign-off after a practical check. Until then, do them only with a supervisor.</p>
       ${cl.map(c => `<div class="row" style="padding:7px 0;border-top:1px solid var(--line)"><span style="color:${c.ok ? 'var(--good)' : 'var(--muted)'}">${ico(c.ok ? 'check' : 'lock', 20)}</span><span style="flex:1;font-weight:700">${esc(c.label)}</span>${c.ok ? '<span class="pill good">Cleared</span>' : '<span class="pill grey">With supervisor</span>'}</div>`).join('')}</div>
@@ -553,7 +563,7 @@
     const pub = all.filter(visible), locked = all.filter(l => !visible(l));
     shell(`<h1>Lessons</h1><p class="lead">Every lesson has pictures, steps, right-and-wrong examples, a quiz and a practical check.</p>
       ${pub.map(l => lessonRow(l, evs)).join('') || '<div class="banner info">No lessons published yet.</div>'}
-      ${locked.length && S.role !== 'owner' ? `<h2>Coming soon</h2><p class="small muted">These are waiting for Delroy's approval${locked.some(l => l.safety) ? ' or a safety review' : ''}.</p>${locked.map(l => lessonRow(l, evs)).join('')}` : ''}`, 'lessons');
+      ${locked.length && S.role !== 'owner' ? `<details class="card" style="margin-top:16px"><summary style="font-weight:800;min-height:32px;cursor:pointer">Coming soon (${locked.length})</summary><p class="small muted">These are waiting for Delroy's approval${locked.some(l => l.safety) ? ' or a safety review' : ''}.</p>${locked.map(l => lessonRow(l, evs)).join('')}</details>` : ''}`, 'lessons');
   }
 
   // ── lesson page ───────────────────────────────────────────────────

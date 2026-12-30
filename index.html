@@ -1777,9 +1777,15 @@ async function loadAvailability() {
   renderGear(); renderPackages(); renderPackageUI(); updateSummary(); renderStockNotice();
   return stockInfo;
 }
+// Most units we own right now. Protects guests' bookings if the saved count in
+// Stock & Deals is higher than this. Update when boards are bought or retired.
+const OWNED_MAX = { SUP: 6 };
 function itemLeft(id) {
-  const it = stockInfo.items[id];
-  return (it && typeof it.left === 'number') ? it.left : null;
+  const it = stockInfo.items[id], cap = OWNED_MAX[id];
+  if (!it || typeof it.left !== 'number') return cap === undefined ? null : cap;
+  if (cap === undefined) return it.left;
+  const extra = typeof it.total === 'number' ? Math.max(0, it.total - cap) : 0;
+  return Math.max(0, Math.min(cap, it.left - extra));
 }
 function dealFor(id) { return (stockInfo.deals || []).find(d => d.gear === id) || null; }
 // Discount on one gear line: deal % off, on at most the deal's remaining units.
