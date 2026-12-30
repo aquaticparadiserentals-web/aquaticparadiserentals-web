@@ -719,21 +719,21 @@
     {
       id: 'L25', num: 25, title: 'Employee performance evaluation', minutes: 10, safety: false, supervisor: false, video: 'reporting',
       image: sv('cmp-docs-good', 'Trial review checklist'),
-      objective: 'Understand how your 14-day trial is assessed, how your pay and commission work, and what happens at the end.',
+      objective: 'Understand how your trial is assessed, how your pay and commission work, and what happens at the end.',
       steps: [
         { t: 'What is tracked', c: 'Lessons, quiz scores, practical checks, owner sign-offs, mistakes, improvement and sales.', img: sv('cmp-docs-good', 'A completed checklist') },
-        { t: 'Day 7 check-in', c: 'Delroy reviews your progress and agrees what to improve.', icon: 'chat' },
-        { t: 'Day 14 review', c: 'Delroy decides: offer, extend the trial, or end it.', icon: 'flag' },
+        { t: 'Halfway check-in', c: 'Delroy reviews your progress and agrees what to improve.', icon: 'chat' },
+        { t: 'Last day review', c: 'Delroy decides: offer, extend the trial, or end it.', icon: 'flag' },
         { t: 'Your pay and commission', c: 'Open "My trial" on the home screen to see your approved terms.', img: sh('sbx-commission', 'Commission practice in the training sandbox', 'sandbox') },
         { t: 'What this is not', c: 'Completing this academy is internal training. It is not a professional water-sports, lifeguard or first-aid qualification.', icon: 'shield' },
       ],
       compare: [],
       safetyNotes: [],
       quiz: [
-        mcq('Is finishing the academy a lifeguard qualification?', ['Yes', 'No — it is internal training only', 'Only for safety lessons', 'After day 14'], 1, 'Internal training only.'),
+        mcq('Is finishing the academy a lifeguard qualification?', ['Yes', 'No — it is internal training only', 'Only for safety lessons', 'After the last day'], 1, 'Internal training only.'),
         mcq('Where do you see your trial terms?', ['Ask a co-worker', '"My trial" on the home screen', 'The public website', 'Nowhere'], 1, '"My trial" on the home screen.'),
       ],
-      practical: ['Day 14: final review meeting with Delroy.'],
+      practical: ['Last day: final review meeting with Delroy.'],
       sandbox: 'commission',
     },
   ];

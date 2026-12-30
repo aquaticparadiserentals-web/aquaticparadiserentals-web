@@ -204,10 +204,22 @@
     const over = daysBetween(t.start, todayStr()) + 1 > len;
     return { started: true, start: t.start, day, len, over, status: t.status || 'active', note: t.note || '' };
   }
+  // The written plan covers 14 days. A shorter trial squeezes the same lessons, in order, into fewer days.
+  function planFor(len) {
+    const base = A.trialPlan, full = base.length;
+    if (!(len < full)) return base;
+    const days = Array.from({ length: len }, (_, i) => ({ day: i + 1, lessons: [], focus: [] }));
+    base.forEach(p => {
+      const d = days[Math.min(len, Math.ceil(p.day * len / full)) - 1];
+      d.lessons = d.lessons.concat(p.lessons);
+      d.focus.push(p.focus.replace('Day 7 check-in with Delroy.', 'Check-in with Delroy').replace('Day 14 review', 'last day review'));
+    });
+    return days.map(d => ({ day: d.day, lessons: d.lessons, focus: d.focus.join(' · ') }));
+  }
   function assignedLessons(staffId) {
-    const ti = trialInfo(staffId);
-    const upto = ti.started ? ti.day : A.trialPlan.length;
-    const ids = A.trialPlan.filter(p => p.day <= upto).flatMap(p => p.lessons);
+    const ti = trialInfo(staffId), plan = planFor(ti.len);
+    const upto = ti.started ? ti.day : plan.length;
+    const ids = plan.filter(p => p.day <= upto).flatMap(p => p.lessons);
     return ids.map(lessonById).filter(Boolean);
   }
   function clearances(staffId) {
@@ -507,7 +519,7 @@
     const pub = lessons().filter(visible);
     const assigned = assignedLessons(id).filter(visible);
     const done = pub.filter(l => ['complete', 'signed_off', 'awaiting_signoff'].includes(lessonProgress(l, evs).state));
-    const todayPlan = ti.started ? A.trialPlan.find(p => p.day === ti.day) : null;
+    const todayPlan = ti.started ? planFor(ti.len).find(p => p.day === ti.day) : null;
     const todays = todayPlan ? todayPlan.lessons.map(lessonById).filter(Boolean) : [];
     // Short path for people who already work here: the daily job first, the rest after.
     const START = ['L11', 'L13', 'L16', 'L17', 'L12', 'L24'];
@@ -970,7 +982,7 @@
   // ── my trial ──────────────────────────────────────────────────────
   function viewMyTrial() {
     const id = S.trainee.id, ti = trialInfo(id), terms = trialTerms(), evs = eventsFor(id);
-    shell(`${crumb('#/home', 'Home')}<h1>My 14-day trial</h1>
+    shell(`${crumb('#/home', 'Home')}<h1>My ${ti.len}-day trial</h1>
       <div class="card">${ti.started ? `<p style="margin-top:0"><b>Day ${ti.day} of ${ti.len}</b> · started ${fmtDate(ti.start)}${ti.over ? ' · trial period finished' : ''}</p><div class="bar"><i style="width:${pct(ti.day, ti.len)}%"></i></div>` : '<p style="margin:0">Your trial start date has not been set yet. Delroy sets it on your first day.</p>'}</div>
       <h2>Pay and commission</h2><div class="card">${terms.termsApproved ? `<dl class="kv">
           <dt>Pay</dt><dd>${terms.payRateXCD != null ? money(terms.payRateXCD) + ' per ' + (terms.payBasis === 'hourly' ? 'hour' : 'day') : 'see agreement'}</dd>
@@ -979,7 +991,7 @@
           <dt>Commission</dt><dd>${terms.commissionPct != null ? esc(terms.commissionPct) + '% of completed bookings credited to you' : 'the % on your team record — ask Delroy'}</dd></dl>${terms.termsNote ? `<p class="small">${esc(terms.termsNote)}</p>` : ''}
           <p class="small muted">Delroy sends your commission statement. Try the commission exercise in the <a href="#/sandbox/commission">sandbox</a>.</p>`
         : `<p style="margin:0">Your trial pay terms are being finalised. Delroy will confirm them with you in person before your first paid day.</p>`}</div>
-      <h2>The plan</h2>${A.trialPlan.map(p => `<div class="card" style="margin-bottom:8px;${ti.started && p.day === ti.day ? 'border:2px solid var(--turq)' : ''}"><div class="row"><span class="pill ${ti.started && p.day < ti.day ? 'good' : ti.started && p.day === ti.day ? 'navy' : 'grey'}">Day ${p.day}</span><b style="flex:1">${esc(p.focus)}</b></div>
+      <h2>The plan</h2>${planFor(ti.len).map(p => `<div class="card" style="margin-bottom:8px;${ti.started && p.day === ti.day ? 'border:2px solid var(--turq)' : ''}"><div class="row"><span class="pill ${ti.started && p.day < ti.day ? 'good' : ti.started && p.day === ti.day ? 'navy' : 'grey'}">Day ${p.day}</span><b style="flex:1">${esc(p.focus)}</b></div>
         ${p.lessons.length ? `<div style="margin-top:6px">${p.lessons.map(lid => { const l = lessonById(lid); if (!l) return ''; const st = visible(l) ? lessonProgress(l, evs).state : null; return `<a class="chip" style="display:inline-block;margin:3px;text-decoration:none;color:inherit" href="#/lesson/${lid}">${esc(l.num + '. ' + l.title)} ${st ? (['complete', 'signed_off'].includes(st) ? '✓' : '') : '🔒'}</a>`; }).join('')}</div>` : ''}</div>`).join('')}
       <p class="small muted">Completing this academy is internal training only. It is not a professional qualification.</p>`, 'home');
   }
@@ -1056,10 +1068,10 @@
     const mistakes = evs.filter(e => e.type === 'mistake');
     const sbxDoneN = new Set(evs.filter(e => e.type === 'sandbox_complete').map(e => e.detail && e.detail.task)).size;
     shell(`${crumb('#/o/overview', 'Overview')}<h1>${esc(staffName(id))}</h1>
-      <div class="card"><div class="row"><b style="flex:1">14-day trial</b>${ti.started ? `<span class="pill navy">Day ${ti.day} of ${ti.len}</span>` : ''}</div>
+      <div class="card"><div class="row"><b style="flex:1">${ti.len}-day trial</b>${ti.started ? `<span class="pill navy">Day ${ti.day} of ${ti.len}</span>` : ''}</div>
         <div class="row" style="margin-top:10px"><div class="field" style="margin:0;flex:1;min-width:160px"><label for="tStart">Start date</label><input id="tStart" type="date" value="${esc(ti.start || '')}"/></div>
         <div class="field" style="margin:0;flex:1;min-width:160px"><label for="tStatus">Status</label><select id="tStatus">${['active', 'extended', 'offered', 'ended'].map(s => `<option value="${s}" ${ti.status === s ? 'selected' : ''}>${{ active: 'Active', extended: 'Extended', offered: 'Job offered', ended: 'Ended' }[s]}</option>`).join('')}</select></div></div>
-        <div class="field" style="margin-top:10px"><label for="tNote">Review notes (day 7 / day 14)</label><textarea id="tNote" rows="2">${esc(ti.note || '')}</textarea></div>
+        <div class="field" style="margin-top:10px"><label for="tNote">Review notes (halfway / last day)</label><textarea id="tNote" rows="2">${esc(ti.note || '')}</textarea></div>
         <button class="btn sm" type="button" onclick="UI.saveTrainee('${esc(id)}')">Save trial details</button></div>
       <div class="grid two" style="margin-top:12px">
         <div class="card"><h3>Sales during trial</h3>${sales ? `<p style="margin:0;font-size:22px;font-weight:800">${sales.count} bookings · ${money(sales.total)}</p><p class="small muted">Bookings credited to them in admin (staff on booking), within the trial dates.</p>` : '<p class="small muted" style="margin:0">Appears once the backend update is live and bookings are credited to them in admin → Bookings.</p>'}</div>
@@ -1191,7 +1203,7 @@
   }
   function oSettings() {
     const t = trialTerms(), bi = budgetInfo();
-    shell(`<h1>Settings</h1><h2>14-day trial terms</h2><div class="card">
+    shell(`<h1>Settings</h1><h2>${bi.len}-day trial terms</h2><div class="card">
       <p class="small muted" style="margin-top:0">Trainees only see these after you tick "Terms approved". Nothing is filled in for you.</p>
       <div class="row"><div class="field" style="flex:1"><label for="tsBasis">Pay basis</label><select id="tsBasis"><option value="">— not set —</option><option value="daily" ${t.payBasis === 'daily' ? 'selected' : ''}>Per day</option><option value="hourly" ${t.payBasis === 'hourly' ? 'selected' : ''}>Per hour</option></select></div>
         <div class="field" style="flex:1"><label for="tsRate">Pay rate (EC$)</label><input id="tsRate" type="number" min="0" step="0.5" value="${t.payRateXCD == null ? '' : esc(t.payRateXCD)}"/></div></div>
@@ -1199,6 +1211,7 @@
         <div class="field" style="flex:1"><label for="tsTrain">Training minutes per day (inside paid hours)</label><input id="tsTrain" type="number" min="0" value="${esc(t.trainingMinutesPerDay || 60)}"/></div></div>
       <div class="row"><div class="field" style="flex:1"><label for="tsCom">Commission % (blank = use each person's Team record)</label><input id="tsCom" type="number" min="0" max="100" step="0.5" value="${t.commissionPct == null ? '' : esc(t.commissionPct)}"/></div>
         <div class="field" style="flex:1"><label for="tsBudget">Trial budget (EC$)</label><input id="tsBudget" type="number" min="0" value="${esc(t.budgetXCD || 500)}"/></div></div>
+      <div class="field"><label for="tsLen">Trial length (days)</label><input id="tsLen" type="number" min="3" max="30" step="1" value="${esc(bi.len)}"/></div>
       <div class="field"><label for="tsOther">Other trial costs — one per line as "label: amount"</label><textarea id="tsOther" rows="2" placeholder="Staff T-shirt: 30">${esc((t.otherCosts || []).map(c => c.label + ': ' + c.amountXCD).join('\n'))}</textarea></div>
       <div class="field"><label for="tsNote">Note shown to trainees</label><textarea id="tsNote" rows="2">${esc(t.termsNote || '')}</textarea></div>
       <label class="check"><input type="checkbox" id="tsOk" ${t.termsApproved ? 'checked' : ''}/> <span><b>Terms approved</b> — show them to trainees</span></label>
@@ -1445,9 +1458,11 @@
     },
     async saveSettings() {
       const n = v => v === '' ? null : Number(v);
+      const len = Number($('#tsLen').value);
+      if (!Number.isInteger(len) || len < 3 || len > 30) return toast('Trial length must be a whole number from 3 to 30 days.');
       const other = ($('#tsOther').value || '').split('\n').map(x => x.split(':')).filter(x => x[0].trim() && x.length > 1).map(x => ({ label: x[0].trim(), amountXCD: Number(x.slice(1).join(':')) || 0 }));
       S.settings.trial = Object.assign({}, S.settings.trial || {}, { payBasis: $('#tsBasis').value, payRateXCD: n($('#tsRate').value), paidHoursPerDay: n($('#tsHours').value), trainingMinutesPerDay: n($('#tsTrain').value) || 60,
-        commissionPct: n($('#tsCom').value), budgetXCD: n($('#tsBudget').value) || 500, otherCosts: other, termsNote: $('#tsNote').value, termsApproved: $('#tsOk').checked, lengthDays: 14 });
+        commissionPct: n($('#tsCom').value), budgetXCD: n($('#tsBudget').value) || 500, otherCosts: other, termsNote: $('#tsNote').value, termsApproved: $('#tsOk').checked, lengthDays: len });
       if (S.settings.trial.termsApproved && (!S.settings.trial.payBasis || S.settings.trial.payRateXCD == null)) { toast('Set the pay basis and rate before approving the terms.'); S.settings.trial.termsApproved = false; return; }
       try { await saveSettingsRemote(); toast('Terms saved ✓'); route(); } catch (e) { toast(e.message); }
     },
@@ -1552,5 +1567,5 @@
     try { const s = JSON.parse(localStorage.getItem(STAFF_SESSION_KEY) || 'null'); if (s && s.token && s.until > Date.now()) { enter('staff', s.token); return; } } catch (e) {}
     route();
   })();
-  window.__academy = { S, store, lessons, lessonProgress, eventsFor, trialInfo, budgetInfo, sbx };
+  window.__academy = { S, store, lessons, lessonProgress, eventsFor, trialInfo, planFor, budgetInfo, sbx };
 })();

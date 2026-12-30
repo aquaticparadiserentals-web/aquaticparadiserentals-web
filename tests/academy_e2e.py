@@ -149,6 +149,17 @@ def main():
             op.click('text=Save terms')
             op.wait_for_timeout(1200)
             ok('EC$420' in op.inner_text('main'), 'budget planner: 14 days × EC$30 = EC$420 of EC$500')
+            op.fill('#tsLen', '1'); op.click('text=Save terms'); op.wait_for_timeout(300)
+            ok(op.evaluate("window.__academy.S.settings.trial.lengthDays") == 14, 'a 1-day trial is refused')
+            op.fill('#tsLen', '7'); op.click('text=Save terms'); op.wait_for_timeout(1200)
+            t7 = op.inner_text('main')
+            ok('7-day trial terms' in t7 and 'EC$210' in t7, 'trial length 7 days → budget EC$210')
+            op.evaluate("location.reload()"); op.wait_for_timeout(1500)
+            ok(op.evaluate("window.__academy.S.settings.trial.lengthDays") == 7, 'trial length survives a reload')
+            plan = op.evaluate("window.__academy.planFor(7)")
+            got = [l for d in plan for l in d['lessons']]
+            ok(len(plan) == 7 and len(got) == 25 and len(set(got)) == 25 and max(len(d['lessons']) for d in plan) <= 5, '7-day plan keeps all 25 lessons, at most 5 a day')
+            go(op, '#/o/settings'); op.fill('#tsLen', '14'); op.click('text=Save terms'); op.wait_for_timeout(1200)
             # studio: replace L01 step 1 picture with an annotated owner photo
             go(op, '#/o/edit/L01')
             op.set_input_files('#up-steps\\.0\\.img', os.path.join(ROOT, 'img/academy/photo/hero-960.webp'))
