@@ -3807,6 +3807,7 @@ function ScreenFleet({
     onBack: () => go("today"),
     right: [/*#__PURE__*/React.createElement("button", {
       key: "add",
+      onClick: () => { location.href = "gear-scan.html"; },
       style: {
         padding: "8px 12px",
         border: "none",
@@ -3825,7 +3826,7 @@ function ScreenFleet({
       }
     }, /*#__PURE__*/React.createElement(Icons.qr, {
       size: 11
-    }), " Scan in")]
+    }), " Gear scanner")]
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "0 22px",

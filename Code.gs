@@ -2896,7 +2896,8 @@ function getPublicTeam() {
 var VALID_INVENTORY_STATUSES = ['available', 'in-use', 'maintenance'];
 var INVENTORY_LABEL_PREFIX = {
   'paddle-board': 'PB-', 'kayak': 'KY-', 'snorkel-set': 'SK-', 'floater': 'FL-',
-  'life-jacket-adult': 'LJ-A', 'life-jacket-kid': 'LJ-K'
+  'life-jacket-adult': 'LJ-A', 'life-jacket-kid': 'LJ-K',
+  'lounge-chair': 'LC-', 'beach-chair': 'BC-', 'fishing-rod': 'FR-', 'cooler-bag': 'CB-', 'beach-game': 'BG-'
 };
 var LOW_STOCK_THRESHOLD = 3;
 
@@ -3014,6 +3015,74 @@ function updateInventoryStatus(p) {
     return { ok: false, error: 'Item not found' };
   } catch (err) {
     return _fail('updateInventoryStatus', err);
+  }
+}
+
+// ── GEAR SCANNER (gear-scan.html) ──
+// Staff scan the QR label on an item to send it out, bring it back or mark it
+// for repair. Staff token allowed: it only sees labels and statuses, never
+// guests, prices or bookings. Every scan is kept in the GEAR_LOG sheet.
+// INVENTORY columns 7-9 hold who last scanned the item, when, and for whom.
+var GEAR_LOG_SHEET = 'GEAR_LOG';
+
+// Public, no data. Tells the page these actions exist (an unknown POST action
+// falls through to saveBooking, so the page must check before it posts).
+function gearInfo() { return { ok: true, gear: { v: 1 } }; }
+
+function gearList() {
+  try {
+    var data = _inventorySheet().getDataRange().getValues();
+    return {
+      ok: true,
+      inventory: data.slice(1).filter(function (r) { return r[0]; }).map(function (r) {
+        return {
+          id: r[0], label: r[1], category: r[2], status: r[3] || 'available', notes: r[4],
+          lastBy: r[6] || '', lastAt: r[7] ? (r[7] instanceof Date ? r[7].toISOString() : String(r[7])) : '', ref: r[8] || ''
+        };
+      })
+    };
+  } catch (err) {
+    return _fail('gearList', err);
+  }
+}
+
+function gearScan(p) {
+  if (!p || typeof p.id !== 'string' || !p.id.trim()) return { ok: false, error: 'Invalid id' };
+  if (VALID_INVENTORY_STATUSES.indexOf(p.status) === -1) return { ok: false, error: 'Invalid status' };
+  var by = _safe(String(p.by || '').slice(0, 20), '');
+  var ref = p.status === 'in-use' ? _safe(String(p.ref || '').slice(0, 40), '') : '';
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (busyErr) {
+    return { ok: false, error: 'Busy. NOT saved, please try again.' };
+  }
+  try {
+    var sh = _inventorySheet();
+    var data = sh.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]) !== p.id) continue;
+      var was = String(data[i][3] || 'available');
+      // Two phones on one item: the second one is told, not silently saved.
+      if (p.expect && p.expect !== was) return { ok: false, conflict: true, status: was, error: 'Changed by someone else' };
+      var now = new Date().toISOString();
+      sh.getRange(i + 1, 4).setValue(p.status);
+      sh.getRange(1, 7, 1, 3).setValues([['lastBy', 'lastAt', 'ref']]);
+      sh.getRange(i + 1, 7, 1, 3).setValues([[by, now, ref]]);
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var log = ss.getSheetByName(GEAR_LOG_SHEET);
+      if (!log) {
+        log = ss.insertSheet(GEAR_LOG_SHEET);
+        log.appendRow(['time', 'item', 'from', 'to', 'by', 'for']);
+      }
+      log.appendRow([now, data[i][1], was, p.status, by, ref]);
+      return { ok: true };
+    }
+    return { ok: false, error: 'Item not found' };
+  } catch (err) {
+    return _fail('gearScan', err);
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -3239,6 +3308,10 @@ function doGet(e) {
       // has the academy actions (see _academyRoute).
       return _json(academyInfo());
     }
+    if (p.action === 'gearInfo') {
+      // Public, no data: tells gear-scan.html the scanner actions exist.
+      return _json(gearInfo());
+    }
     if (p.action === 'getSitePhotos') {
       // Public, no token — these are marketing images meant for the
       // public booking page to display.
@@ -3418,6 +3491,11 @@ function doPost(e) {
     if (payload.action === 'update_status') {
       if (!_dispatchAuthOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
       return _json(updateStatus(payload));
+    }
+    if (payload.action === 'gearList' || payload.action === 'gearScan') {
+      // Staff gear scanner: labels and statuses only.
+      if (!_dispatchAuthOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
+      return _json(payload.action === 'gearList' ? gearList() : gearScan(payload));
     }
     if (payload.action === 'saveFieldSignature') {
       // Staff field app: guest signs the waiver in person at handover.

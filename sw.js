@@ -1,10 +1,14 @@
 // APR Service Worker v14.0
 // Everything is network-first, so upgrades need no version bump to reach phones.
 // Bumping CACHE only clears out old offline copies.
-const CACHE = 'apr-v23';
+const CACHE = 'apr-v24';
 const ASSETS = [
   // Field app: opens with no signal (staff use it at the beach).
   './field-app.html',
+  './gear-scan.html',
+  './gear-scan.js',
+  './assets/vendor/jsqr.min.js',
+  './assets/vendor/qrcode.min.js',
   './assets/vendor/react.production.min.js',
   './assets/vendor/react-dom.production.min.js',
   './assets/logo.jpeg',

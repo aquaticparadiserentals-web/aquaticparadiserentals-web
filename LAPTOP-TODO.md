@@ -5,6 +5,8 @@ Do these on the PC, in order. Each one says how long it takes.
 ## ⭐ DO THIS FIRST: Turn on the Staff Academy, CEO password, delivery photos + Team busy switch (10 min)
 The Staff Academy pages, the CEO login, field-app delivery photos, the 25% deposit and the
 "Team busy" switch are already live (2026-12-02). They still need the Google backend updated.
+It also turns on the **Gear Scanner for staff** (gear-scan.html). Until then only the owner
+can sign in there, and it does not keep who scanned an item or the guest name.
 One update does all of them. Until then, field-app delivery photos show "NOT SAVED"
 (staff send them on WhatsApp), and a card-payment link (if switched on) would still ask 30%.
 Until you do this, the Academy only saves progress on each person's own phone,

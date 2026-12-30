@@ -1,0 +1,31 @@
+// Gear scanner actions, run against the real Code.gs in a fake Apps Script.
+//   node tests/gear-scan.test.js
+const assert = require('assert');
+const { makeEnv } = require('./gas-fake');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+const { ctx, sheets } = makeEnv();
+ctx.seedDefaultPins('2468', '1357');
+const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+const get = p => JSON.parse(ctx.doGet({ parameter: p }).s);
+const S = ctx.STAFF_TOKEN, A = ctx.APP_TOKEN;
+ok(get({ action: 'gearInfo' }).gear.v === 1, 'gearInfo is public');
+ok(post({ action: 'gearList' }).error === 'Unauthorized', 'list needs a sign-in');
+ok(post({ action: 'gearScan', id: 'x', status: 'in-use' }).error === 'Unauthorized', 'scan needs a sign-in');
+post({ action: 'addInventoryItem', token: A, label: 'PB-1', category: 'paddle-board', notes: 'Rainbow Snake' });
+const item = post({ action: 'gearList', token: S }).inventory[0];
+ok(item.label === 'PB-1' && item.status === 'available', 'staff PIN can see the list');
+ok(post({ action: 'getInventory', token: S }).ok !== true, 'staff still cannot use the owner action');
+ok(post({ action: 'gearScan', token: S, id: item.id, status: 'in-use', expect: 'available', by: 'Dravin', ref: '=HACK()' }).ok, 'staff send out');
+let now = post({ action: 'gearList', token: S }).inventory[0];
+ok(now.status === 'in-use' && now.lastBy === 'Dravin' && now.lastAt, 'who and when kept');
+ok(String(now.ref).startsWith("'"), 'formula made safe');
+const c = post({ action: 'gearScan', token: S, id: item.id, status: 'in-use', expect: 'available', by: 'Shamar' });
+ok(!c.ok && c.conflict && c.status === 'in-use', 'second phone is told, not saved');
+ok(post({ action: 'gearScan', token: S, id: item.id, status: 'available', expect: 'in-use', by: 'Shamar' }).ok, 'bring back');
+now = post({ action: 'gearList', token: S }).inventory[0];
+ok(now.status === 'available' && now.ref === '', 'guest cleared on return');
+ok(!post({ action: 'gearScan', token: S, id: item.id, status: 'sold' }).ok, 'bad status refused');
+ok(!post({ action: 'gearScan', token: S, id: 'nope', status: 'in-use' }).ok, 'unknown item refused');
+ok(sheets.GEAR_LOG.rows.length === 3, 'every saved scan is logged, refused ones are not');
+ok(post({ action: 'getInventory', token: A }).inventory[0].label === 'PB-1', 'CEO Console list still works');
+console.log('gear-scan: ' + n + ' checks passed');

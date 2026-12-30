@@ -111,6 +111,8 @@ def main():
             ap.fill('#ceoPass', '2468'); ap.click('.ceo-signin')
             ap.wait_for_selector('#appShell', state='visible', timeout=10000)
             ap.evaluate("switchATab('bookings')")
+            # delivered bookings sit under "Finished bookings", closed by default
+            ap.wait_for_selector('.bk-finished summary', timeout=10000); ap.click('.bk-finished summary')
             ap.wait_for_selector('button:has-text("View Delivery Photo")', timeout=10000)
             ap.click('button:has-text("View Delivery Photo")')
             ap.wait_for_selector('#deliveryPhotoOverlay img', timeout=10000)

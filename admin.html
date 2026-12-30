@@ -461,6 +461,12 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 
 <div class="asection" id="asec-inventory">
   <!-- ═ STOCK & DEALS ═ Counts here drive what guests can book (per date/time). -->
+  <div class="sec-title">Gear Scanner</div>
+  <div class="card">
+    <p style="font-size:0.82rem;margin:0 0 10px">Scan the label on any item to send it out, bring it back or mark it for repair. Add new gear and get the QR labels there too.</p>
+    <a class="stock-btn" href="gear-scan.html" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Open Gear Scanner</a>
+  </div>
+
   <div class="sec-title">Stock — what's available right now</div>
   <div class="dash-grid" id="stockKpis"></div>
   <div class="card" style="overflow-x:auto">
@@ -2579,7 +2585,13 @@ const FLEET_CATEGORIES = [
   {key:'snorkel-set', label:'Snorkel Sets', icon:'SN'},
   {key:'floater', label:'Floaters', icon:'FL'},
   {key:'life-jacket-adult', label:'Life Jackets — Adult', icon:'LJ'},
-  {key:'life-jacket-kid', label:'Life Jackets — Kid', icon:'LJ'}
+  {key:'life-jacket-kid', label:'Life Jackets — Kid', icon:'LJ'},
+  // extra: shown only once you own some (added on the Gear Scanner page)
+  {key:'lounge-chair', label:'Floating Lounge Chairs', icon:'LC', extra:true},
+  {key:'beach-chair', label:'Beach Chairs', icon:'BC', extra:true},
+  {key:'fishing-rod', label:'Fishing Rods', icon:'FR', extra:true},
+  {key:'cooler-bag', label:'Cooler Bags', icon:'CB', extra:true},
+  {key:'beach-game', label:'Beach Games', icon:'BG', extra:true}
 ];
 
 async function fetchInventory() {
@@ -3054,7 +3066,7 @@ async function alarmAction(action, okMsg) {
 function renderInventorySummary() {
   const summaryEl = document.getElementById('invSummary');
   if (summaryEl) {
-    summaryEl.innerHTML = FLEET_CATEGORIES.map(cat => {
+    summaryEl.innerHTML = FLEET_CATEGORIES.filter(cat => !cat.extra || inventoryCache.some(i => i && i.category === cat.key)).map(cat => {
       const items = inventoryCache.filter(i => i && i.category === cat.key);
       const total = items.length;
       const available = items.filter(i => i.status === 'available').length;
