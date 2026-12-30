@@ -379,3 +379,12 @@ Setup (once):
 4. Deploy this script: `clasp push` then `clasp deploy -i <deployment id>` (§6).
 5. On the platform: connect WiPay for Aquatic Paradise (Payments & Banking) and tick
    **Pay online by card** in My business. The button only appears once all of this is done.
+
+## Partner Tracker (CEO Console → Partners, added 2026-12-30)
+
+Owner only. Calculator first, save second. Pages: `admin.html` (`ptk…` functions). Backend: `getPartnerTracker`,
+`savePartnerEntry`, `updatePartnerEntry`, `savePartnerList` in `Code.gs`, kept in the `PARTNER_LEDGER` and
+`PARTNER_LIST` sheets. The backend works the commission out again and refuses to save if it does not match what the
+page showed. A booking number can be saved once. A partner can be marked paid only after the rental is finished.
+The page asks the public `partnerInfo` action first, so it never sends these actions to an older backend.
+Tests: `node tests/partner-tracker.test.js`, `python3 tests/partner_e2e.py`, and `tests/prices.test.js` for its prices.

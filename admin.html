@@ -228,6 +228,12 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
   .dash-grid{grid-template-columns:1fr 1fr}
   .inv-grid{grid-template-columns:1fr 1fr}
 }
+/* Partner tracker */
+.ptk-l{display:block;font-size:0.72rem;color:var(--muted);font-weight:700;margin-bottom:4px}
+.ptk-q{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:1.2rem;font-weight:700;cursor:pointer}
+.ptk-pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:0.7rem;font-weight:700;border:1px solid var(--line);color:var(--ink)}
+.stock-btn:disabled{opacity:0.45;cursor:not-allowed}
+#asec-partners .ptk-act{min-height:40px;padding:8px 12px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -719,7 +725,47 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 
 <!-- ═ PARTNERS (hotel referral links — apr-config.js + referral column) ═ -->
 <div class="asection" id="asec-partners">
-  <div class="sec-title">Hotel &amp; Partner Referrals</div>
+  <div class="sec-title">Partner Tracker</div>
+  <p style="font-size:0.75rem;color:var(--muted);margin-bottom:12px">Work out the sums here first, check them, then save. The partner gets paid only after the rental is finished and the guest has paid.</p>
+  <div id="ptkNotice"></div>
+  <div id="ptkTiles"></div>
+
+  <div class="card" id="ptkCalc" style="margin-bottom:16px">
+    <div style="font-weight:800;font-size:0.95rem;margin-bottom:10px">Work out a rental</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+      <div><label class="ptk-l" for="ptkPartner">Partner</label><select id="ptkPartner" onchange="ptkPartnerChanged()" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"></select></div>
+      <div id="ptkOtherWrap" style="display:none"><label class="ptk-l" for="ptkOther">Partner's name</label><input id="ptkOther" maxlength="60" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+      <div><label class="ptk-l" for="ptkDate">Rental date</label><input type="date" id="ptkDate" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+      <div><label class="ptk-l" for="ptkLen">How long</label><select id="ptkLen" onchange="ptkRender(Object.values(ptkQty).some(Boolean))" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"></select></div>
+    </div>
+    <div class="ptk-l" style="margin-top:12px">Gear</div>
+    <div id="ptkGear"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+      <div><label class="ptk-l" for="ptkTotal">Guest pays (XCD)</label><input id="ptkTotal" type="number" inputmode="decimal" min="0" step="0.01" oninput="ptkRender(false)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+      <div><label class="ptk-l" for="ptkPct">Partner's share (%)</label><input id="ptkPct" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="15" oninput="ptkRender(false)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+    </div>
+    <div id="ptkResult" aria-live="polite"></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:0.8rem;font-weight:700">Guest, booking number and note</summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">
+        <div><label class="ptk-l" for="ptkGuest">Guest name</label><input id="ptkGuest" maxlength="60" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+        <div><label class="ptk-l" for="ptkRef">Booking number</label><input id="ptkRef" maxlength="40" placeholder="APR-…" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+        <div><label class="ptk-l" for="ptkNote">Note</label><input id="ptkNote" maxlength="200" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
+      </div>
+    </details>
+    <div style="margin-top:12px"><label class="ptk-l" for="ptkStatus">Where is this rental now?</label>
+      <select id="ptkStatus" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"><option value="booked">Booked, not finished yet</option><option value="finished">Finished and paid by the guest</option></select></div>
+    <div id="ptkMsg" role="status" style="font-size:0.8rem;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="stock-btn" id="ptkSave" onclick="ptkSave()" disabled>Save to tracker</button>
+      <button class="stock-btn ghost" style="flex:0 0 90px" onclick="ptkClear()">Clear</button>
+    </div>
+  </div>
+
+  <div id="ptkWeb"></div>
+  <div id="ptkEntries"></div>
+  <div id="ptkPeople"></div>
+
+  <div class="sec-title" style="margin-top:22px">Links, QR Codes &amp; Website Bookings</div>
   <p style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">Give each hotel, guesthouse or concierge its own link or QR code. Every booking made through it is tagged to that partner for 30 days. Commission is counted on <strong>completed</strong> bookings only, by rental date.</p>
 
   <div class="card" style="margin-bottom:16px">
@@ -4064,7 +4110,7 @@ function switchATab(tab) {
   if (tab==='drivers') renderDrivers();
   if (tab==='feedback') fetchFeedback();
   if (tab==='commission') fetchCommissionReport();
-  if (tab==='partners') fetchPartnerReport();
+  if (tab==='partners') { fetchPartnerReport(); ptkOpen(); }
   if (tab==='cashflow') fetchCashFlow();
   if (tab==='messages') fetchMessages();
   if (tab==='chats') { clearChatAlert(); fetchChats(); startChatsPolling(); } else { stopChatsPolling(); }
@@ -4117,6 +4163,7 @@ async function fetchPartnerReport() {
     if (!data || !data.ok || !Array.isArray(data.bookings)) throw new Error((data && data.error) || 'No data');
     partnerBookingsCache = data.bookings;
     renderPartnerReport();
+    ptkRenderWeb();
   } catch (err) {
     el.innerHTML = `<div style="text-align:center;padding:30px">
       <div style="color:#ef4444;font-size:0.9rem;margin-bottom:12px">Could not load bookings</div>
@@ -4159,7 +4206,7 @@ function renderPartnerReport() {
           <div style="font-size:0.7rem;color:var(--muted);letter-spacing:0.05em">${escapeHtml(r.code)}${cfg[r.code] ? '' : ' · not in apr-config.js (0% commission)'}</div>
         </div>
         <div style="text-align:right;flex:0 0 auto">
-          <div style="font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Owed (${r.pct}%)</div>
+          <div style="font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Earned (${r.pct}%)</div>
           <div style="font-weight:800;color:var(--gold);font-size:1rem;white-space:nowrap">XCD ${r.owed.toFixed(2)}</div>
         </div>
       </div>
@@ -4191,7 +4238,7 @@ function renderPartnerReport() {
 
   const totalOwed = list.reduce((s, r) => s + r.owed, 0);
   el.innerHTML = partnerHtml + `
-    <div style="text-align:right;font-size:0.8rem;margin:4px 2px 18px">Total partner commission: <strong style="color:var(--gold)">XCD ${totalOwed.toFixed(2)}</strong></div>
+    <div style="text-align:right;font-size:0.8rem;margin:4px 2px 18px">Earned by partners in this period: <strong style="color:var(--gold)">XCD ${totalOwed.toFixed(2)}</strong></div>
     <div class="sec-title" style="font-size:0.95rem">Where bookings come from</div>
     <div class="card">${srcHtml}</div>
     ${partnerBookingsCache.length >= 500 ? '<div style="font-size:0.68rem;color:var(--muted);margin-top:8px">Report covers the latest 500 bookings.</div>' : ''}`;
@@ -4250,6 +4297,207 @@ function sharePartnerStatement(code) {
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
 }
 
+
+// ── PARTNER TRACKER (getPartnerTracker/savePartnerEntry/… in Code.gs) ──
+// The sums are shown here first; the backend works the commission out again and
+// refuses to save if the two do not match. Prices must match index.html GEAR
+// (tests/prices.test.js checks).
+const PTK_LENGTHS = ['30 min', '1 Hour', '2 Hours', 'Half Day', 'Full Day', 'Weekend (2 days)', 'Week (7 days)'];
+const PTK_GEAR = [
+  { id:'SUP', name:'Paddle board', prices:[25, 40, 65, 80, 120, 220, 520] },
+  { id:'SNK', name:'Snorkel set', prices:[10, 15, 25, 40, 55, 100, 230] },
+  { id:'FLT', name:'Floating tube', prices:[10, 15, 25, 30, 45, 80, 180] },
+  { id:'FLC', name:'Floating lounge chair', prices:[null, 10, null, null, 20, 35, 90] },
+  { id:'BPG', name:'Beach paddle games', prices:[null, 8, null, null, 15, 25, 60] },
+];
+const PTK_STATUS = { yes:'Said yes', replied:'Replied', sent:'Offer sent', notreached:'Not reached', no:'Said no' };
+let ptkReady = null, ptkData = { entries: [], list: [] }, ptkQty = {}, ptkGearText = '', ptkBusy = false;
+const ptkEl = id => document.getElementById(id);
+const ptkMoney = n => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ptkUsd = n => 'about US$' + (n / 2.7).toFixed(2);
+const ptkShare = (total, pct) => Math.round((total * pct / 100 + 1e-9) * 100) / 100;
+
+async function ptkOpen() {
+  if (!ptkEl('ptkLen').options.length) {
+    ptkEl('ptkLen').innerHTML = PTK_LENGTHS.map((l, i) => `<option value="${i}">${l}</option>`).join('');
+    ptkClear();
+  }
+  ptkFillPartners();
+  try {
+    if (!ptkReady) {
+      const res = await fetch(BACKEND + '?action=partnerInfo', { signal: AbortSignal.timeout(15000) });
+      const info = await res.json();
+      ptkReady = !!(info && info.partnerTracker);
+    }
+    if (ptkReady) ptkData = await stockApi('getPartnerTracker');
+    ptkEl('ptkNotice').innerHTML = ptkReady ? '' : `<div class="card" style="margin-bottom:14px;border-color:var(--gold);font-size:0.82rem"><strong>The calculator works now. Saving is not switched on yet.</strong><br>It starts after the backend update on your laptop. Until then nothing you type here is kept.</div>`;
+  } catch (err) {
+    ptkEl('ptkNotice').innerHTML = `<div class="card" style="margin-bottom:14px;border-color:var(--coral);font-size:0.82rem"><strong>Could not load the tracker.</strong> ${escapeHtml(err.message)} <button class="bk-btn ptk-act" onclick="ptkOpen()">Try again</button></div>`;
+    ptkReady = null;
+  }
+  ptkFillPartners(); ptkRender(false); ptkRenderAll();
+}
+
+function ptkNames() {
+  const cfg = _partnerCfg(), out = Object.keys(cfg).map(code => ({ code, name: cfg[code].name || code, pct: Number(cfg[code].commissionPct) || 0 }));
+  ptkData.list.filter(p => p.status !== 'no').forEach(p => { if (!out.some(o => o.name.toLowerCase() === p.name.toLowerCase())) out.push({ code: '', name: p.name, pct: 15 }); });
+  return out;
+}
+function ptkFillPartners() {
+  const sel = ptkEl('ptkPartner'), was = sel.value;
+  sel.innerHTML = '<option value="">Pick a partner</option>' + ptkNames().map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('') + '<option value="__other">Someone else</option>';
+  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+}
+function ptkPartnerChanged() {
+  const v = ptkEl('ptkPartner').value, p = ptkNames().find(x => x.name === v);
+  ptkEl('ptkOtherWrap').style.display = v === '__other' ? '' : 'none';
+  if (p) ptkEl('ptkPct').value = p.pct;
+  ptkRender(false);
+}
+function ptkStep(id, by) { ptkQty[id] = Math.max(0, Math.min(20, (ptkQty[id] || 0) + by)); ptkRender(true); }
+
+// fromGear: the gear or length changed, so work the total out again.
+function ptkRender(fromGear) {
+  const len = Number(ptkEl('ptkLen').value) || 0;
+  PTK_GEAR.forEach(g => { if (g.prices[len] === null) ptkQty[g.id] = 0; });
+  ptkEl('ptkGear').innerHTML = PTK_GEAR.map(g => { const pr = g.prices[len], q = ptkQty[g.id] || 0; return `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
+      <div style="flex:1;font-size:0.85rem">${g.name}<br><span style="font-size:0.72rem;color:var(--muted)">${pr === null ? 'Not rented for this long' : 'XCD ' + pr + ' each'}</span></div>
+      <button class="ptk-q" aria-label="One less ${g.name}" onclick="ptkStep('${g.id}',-1)" ${pr === null || !q ? 'disabled style="opacity:.4"' : ''}>−</button>
+      <span style="min-width:22px;text-align:center;font-weight:800" data-q="${g.id}">${q}</span>
+      <button class="ptk-q" aria-label="One more ${g.name}" onclick="ptkStep('${g.id}',1)" ${pr === null ? 'disabled style="opacity:.4"' : ''}>+</button>
+    </div>`; }).join('');
+  const picked = PTK_GEAR.filter(g => ptkQty[g.id]);
+  if (fromGear) {
+    ptkGearText = picked.length ? picked.map(g => g.name + ' x' + ptkQty[g.id]).join(', ') + ', ' + PTK_LENGTHS[len] : '';
+    const sum = picked.reduce((s, g) => s + g.prices[len] * ptkQty[g.id], 0);
+    ptkEl('ptkTotal').value = sum || '';
+  }
+  const total = Number(ptkEl('ptkTotal').value) || 0, pct = Number(ptkEl('ptkPct').value) || 0, share = ptkShare(total, pct);
+  const line = (a, b, c, big) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0${big ? ';font-weight:800;font-size:1rem' : ';font-size:0.85rem'}"><span>${a}</span><span style="text-align:right">XCD ${ptkMoney(b)}<br><span style="font-size:0.7rem;font-weight:500;color:var(--muted)">${ptkUsd(b)}</span></span></div>`;
+  ptkEl('ptkResult').innerHTML = total > 0 ? `<div style="margin-top:12px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+    ${line('Guest pays', total)}${line('Partner earns (' + pct + '%)', share, 0, true)}${line('We keep', total - share)}</div>` : '';
+  ptkEl('ptkSave').disabled = ptkBusy || !ptkReady || !(total > 0);
+}
+
+function ptkClear() {
+  ptkQty = {}; ptkGearText = '';
+  ['ptkTotal', 'ptkGuest', 'ptkRef', 'ptkNote', 'ptkOther'].forEach(id => { ptkEl(id).value = ''; });
+  const n = new Date(), p2 = x => String(x).padStart(2, '0');
+  ptkEl('ptkDate').value = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`;
+  ptkEl('ptkLen').value = '4'; ptkEl('ptkPct').value = 15; ptkEl('ptkStatus').value = 'booked'; ptkEl('ptkPartner').value = '';
+  ptkEl('ptkOtherWrap').style.display = 'none'; ptkEl('ptkMsg').textContent = '';
+  ptkRender(false);
+}
+
+function ptkSay(text, good) { const m = ptkEl('ptkMsg'); m.textContent = text; m.style.color = good ? 'var(--green)' : 'var(--coral)'; }
+
+async function ptkSave() {
+  const v = ptkEl('ptkPartner').value, name = v === '__other' ? ptkEl('ptkOther').value.trim() : v;
+  if (!name) { ptkSay('Pick a partner first.'); return; }
+  const total = Number(ptkEl('ptkTotal').value), pct = Number(ptkEl('ptkPct').value), known = ptkNames().find(p => p.name === name);
+  ptkBusy = true; ptkRender(false);
+  try {
+    const r = await stockApi('savePartnerEntry', { partner: name, code: known ? known.code : '', date: ptkEl('ptkDate').value, total, pct,
+      commission: ptkShare(Math.round(total * 100) / 100, pct), status: ptkEl('ptkStatus').value, guest: ptkEl('ptkGuest').value.trim(), gear: ptkGearText,
+      ref: ptkEl('ptkRef').value.trim(), note: ptkEl('ptkNote').value.trim() });
+    ptkBusy = false; ptkClear();
+    ptkSay(`Saved. ${name} earns XCD ${ptkMoney(r.commission)}.`, true);
+    await ptkReload();
+  } catch (err) { ptkBusy = false; ptkRender(false); ptkSay('Not saved: ' + err.message); }
+}
+async function ptkReload() { try { ptkData = await stockApi('getPartnerTracker'); } catch (e) { showToast('Could not refresh the tracker', 'warn'); } ptkFillPartners(); ptkRenderAll(); }
+async function ptkUpdate(id, change, ask) {
+  if (ask && !confirm(ask)) return;
+  try { await stockApi('updatePartnerEntry', Object.assign({ id }, change)); showToast('Saved', 'ok'); }
+  catch (err) { showToast(err.message, 'warn'); }
+  ptkReload();
+}
+
+function ptkRenderAll() { ptkRenderTiles(); ptkRenderWeb(); ptkRenderEntries(); ptkRenderPeople(); }
+function ptkRenderTiles() {
+  if (!ptkReady) { ptkEl('ptkTiles').innerHTML = ''; return; }
+  const sum = f => ptkData.entries.filter(f).reduce((s, e) => s + e.commission, 0);
+  const tile = (n, l, c) => `<div class="card" style="text-align:center;padding:12px 6px"><div style="font-weight:800;font-size:1.05rem;${c || ''}">${n}</div><div style="font-size:0.7rem;color:var(--muted)">${l}</div></div>`;
+  ptkEl('ptkTiles').innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
+    ${tile('XCD ' + ptkMoney(sum(e => e.status === 'finished' && !e.paidAt)), 'Owed to partners now', 'color:var(--gold)')}
+    ${tile('XCD ' + ptkMoney(sum(e => e.status === 'booked')), 'Coming up')}
+    ${tile('XCD ' + ptkMoney(sum(e => !!e.paidAt)), 'Already paid')}</div>`;
+}
+
+// Bookings made through a partner's link that are not in the tracker yet.
+function ptkWebNew() {
+  const have = new Set(ptkData.entries.filter(e => e.status !== 'cancelled').map(e => e.ref.toUpperCase()));
+  return (partnerBookingsCache || []).filter(b => _partnerCodeOf(b) && !['cancelled', 'canceled', 'rejected', 'declined'].includes(String(_bkStatus(b)).toLowerCase()) && !have.has(String(b.ref).toUpperCase()));
+}
+function ptkRenderWeb() {
+  const el = ptkEl('ptkWeb'); if (!el) return;
+  const list = ptkReady ? ptkWebNew() : [];
+  el.innerHTML = list.length ? `<div class="sec-title" style="font-size:0.95rem">Website bookings to check (${list.length})</div>` + list.slice(0, 20).map(b => { const d = _bkDate(b), c = _partnerCodeOf(b); return `
+    <div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;font-size:0.8rem">
+      <div style="flex:1"><strong>${escapeHtml((_partnerCfg()[c] || {}).name || c)}</strong> · XCD ${ptkMoney(Number(b.total) || 0)}<br><span style="color:var(--muted)">${escapeHtml(b.ref)} · ${d ? d.toLocaleDateString() : ''} · ${_bkStatus(b) === 'done' ? 'Finished' : 'Not finished yet'}</span></div>
+      <button class="bk-btn ptk-act" data-ref="${escapeHtml(b.ref)}" onclick="ptkFill(this.dataset.ref)">Work it out</button></div>`; }).join('') : '';
+}
+function ptkFill(ref) {
+  const b = (partnerBookingsCache || []).find(x => String(x.ref) === ref); if (!b) return;
+  ptkClear();
+  const code = _partnerCodeOf(b), p = ptkNames().find(x => x.code === code), d = _bkDate(b), p2 = x => String(x).padStart(2, '0');
+  if (p) { ptkEl('ptkPartner').value = p.name; ptkEl('ptkPct').value = p.pct; }
+  else { ptkEl('ptkPartner').value = '__other'; ptkEl('ptkOther').value = code; ptkEl('ptkOtherWrap').style.display = ''; }
+  if (d) ptkEl('ptkDate').value = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  ptkEl('ptkTotal').value = Number(b.total) || ''; ptkEl('ptkGuest').value = b.fname || ''; ptkEl('ptkRef').value = b.ref;
+  ptkEl('ptkStatus').value = _bkStatus(b) === 'done' ? 'finished' : 'booked';
+  ptkGearText = String(b.gear || '') + (b.duration ? ', ' + b.duration : '');
+  ptkRender(false); ptkSay('Filled in from ' + b.ref + '. Check it, then save.', true);
+  ptkEl('ptkCalc').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function ptkRenderEntries() {
+  const el = ptkEl('ptkEntries'); if (!ptkReady) { el.innerHTML = ''; return; }
+  const btn = (id, change, label, ask) => `<button class="bk-btn ptk-act" onclick="ptkUpdate('${id}',${escapeHtml(JSON.stringify(change))}${ask ? ',' + escapeHtml(JSON.stringify(ask)) : ''})">${label}</button>`;
+  el.innerHTML = '<div class="sec-title" style="font-size:0.95rem;margin-top:16px">Saved rentals</div>' + (ptkData.entries.length ? ptkData.entries.map(e => {
+    const label = e.paidAt ? 'Partner paid' : { booked: 'Booked', finished: 'Finished, pay the partner', cancelled: 'Cancelled' }[e.status];
+    const id = e.id.replace(/[^\w-]/g, '');
+    const acts = e.paidAt ? btn(id, { paid: false }, 'Undo paid', 'Mark this partner as NOT paid?')
+      : e.status === 'finished' ? btn(id, { paid: true }, 'I paid the partner', `Mark XCD ${ptkMoney(e.commission)} as paid to ${e.partner}?`) + btn(id, { status: 'booked' }, 'Not finished')
+      : e.status === 'booked' ? btn(id, { status: 'finished' }, 'Finished and paid') + btn(id, { status: 'cancelled' }, 'Cancelled', 'Mark this rental as cancelled?')
+      : btn(id, { status: 'booked' }, 'Put back');
+    return `<div class="card" style="margin-bottom:8px;${e.status === 'cancelled' ? 'opacity:.65' : ''}">
+      <div style="display:flex;justify-content:space-between;gap:10px"><div><strong style="font-size:0.9rem">${escapeHtml(e.partner)}</strong><br>
+        <span style="font-size:0.75rem;color:var(--muted)">${escapeHtml([e.date, e.guest, e.gear, e.ref, e.note].filter(Boolean).join(' · '))}</span></div>
+        <div style="text-align:right;white-space:nowrap"><strong>XCD ${ptkMoney(e.commission)}</strong><br><span style="font-size:0.72rem;color:var(--muted)">${e.pct}% of ${ptkMoney(e.total)}</span></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><span class="ptk-pill">${label}</span>${acts}</div></div>`;
+  }).join('') : '<div class="card" style="font-size:0.82rem;color:var(--muted)">Nothing saved yet. Work out the first rental above.</div>');
+}
+
+function ptkRenderPeople() {
+  const el = ptkEl('ptkPeople'); if (!ptkReady) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="sec-title" style="font-size:0.95rem;margin-top:16px">Who we asked (${ptkData.list.filter(p => p.status === 'yes').length} said yes)</div>` +
+    ptkData.list.map((p, i) => `<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center">
+      <div style="flex:1;font-size:0.85rem;overflow-wrap:anywhere"><strong>${escapeHtml(p.name)}</strong><br><span style="font-size:0.74rem;color:var(--muted)">${escapeHtml([p.contact, p.next].filter(Boolean).join(' · '))}</span></div>
+      <select aria-label="Status of ${escapeHtml(p.name)}" onchange="ptkPerson(${i},this.value)" style="padding:10px 6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.78rem">
+        ${Object.keys(PTK_STATUS).map(k => `<option value="${k}" ${k === p.status ? 'selected' : ''}>${PTK_STATUS[k]}</option>`).join('')}</select></div>`).join('') +
+    `<details class="card"><summary style="cursor:pointer;font-size:0.82rem;font-weight:700">Add partners</summary>
+      <label class="ptk-l" for="ptkPaste" style="margin-top:10px">One per line: Name | Status | Contact | Next step</label>
+      <textarea id="ptkPaste" rows="5" placeholder="Sunset Villa | Offer sent | Mary, 784 000 0000 | Wait for reply" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.82rem"></textarea>
+      <button class="stock-btn" onclick="ptkAddPeople()">Add to the list</button></details>`;
+}
+async function ptkPerson(i, status) {
+  const p = ptkData.list[i]; if (!p) return;
+  try { await stockApi('savePartnerList', { items: [{ name: p.name, status }] }); showToast('Saved', 'ok'); } catch (err) { showToast(err.message, 'warn'); }
+  ptkReload();
+}
+async function ptkAddPeople() {
+  const items = [], bad = [];
+  ptkEl('ptkPaste').value.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+    const [name, st, contact, next] = l.split('|').map(x => x.trim());
+    const key = !st ? 'sent' : Object.keys(PTK_STATUS).find(k => PTK_STATUS[k].toLowerCase() === st.toLowerCase());
+    if (!name || !key) { bad.push(l); return; }
+    items.push({ name, status: key, contact: contact || '', next: next || '' });
+  });
+  if (bad.length) { showToast('Check this line: ' + bad[0].slice(0, 60), 'warn'); return; }
+  try { await stockApi('savePartnerList', { items }); showToast(items.length + ' saved', 'ok'); ptkReload(); } catch (err) { showToast(err.message, 'warn'); }
+}
 
 // ── GUEST CHATS (chatSend/getChats/chatReplyAdmin in Code.gs) ──
 let openChatConvo = null, chatsPollTimer = null, chatsCache = [];

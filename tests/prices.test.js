@@ -70,5 +70,12 @@ check('WhatsApp guide Chill Day', guide.includes(both(2 * APPROVED.FLC[4] + 2 * 
 check('WhatsApp guide Float Week', guide.includes(both(2 * APPROVED.FLC[6] + 2 * APPROVED.FLT[6])));
 check('WhatsApp guide Family Package', guide.includes(both(PACKAGES['Family Package'][0])));
 
+// The partner calculator in the CEO Console has its own copy of the prices.
+const admin = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
+const ptk = Function('"use strict";return ' + admin.match(/const PTK_GEAR = (\[[\s\S]*?\n\]);/)[1])();
+const ptkLens = Function('"use strict";return ' + admin.match(/const PTK_LENGTHS = (\[.*?\]);/)[1])();
+check('partner calculator lengths', ptkLens.join() === LENGTHS.join());
+for (const g of ptk) check(`partner calculator ${g.id}`, JSON.stringify(g.prices) === JSON.stringify(APPROVED[g.id]));
+
 console.log(`${passed}/${passed + failed} price checks passed`);
 process.exit(failed ? 1 : 0);

@@ -7,6 +7,8 @@ The Staff Academy pages, the CEO login, field-app delivery photos, the 25% depos
 "Team busy" switch are already live (2026-12-02). They still need the Google backend updated.
 It also turns on the **Gear Scanner for staff** (gear-scan.html). Until then only the owner
 can sign in there, and it does not keep who scanned an item or the guest name.
+It also turns on **saving in the Partner Tracker** (CEO Console → Partners). The calculator there works
+already, but nothing is kept until this update.
 One update does all of them. Until then, field-app delivery photos show "NOT SAVED"
 (staff send them on WhatsApp), and a card-payment link (if switched on) would still ask 30%.
 Until you do this, the Academy only saves progress on each person's own phone,
@@ -38,6 +40,8 @@ Then, on the site:
 3. **Settings:** fill in the trial pay rate, hours and commission, then tick "Terms approved".
 4. Test a delivery photo: field app → a job → Delivered + photo proof → take a photo → corner says SAVED.
    Then CEO Console → Bookings → that booking → View Delivery Photo.
+6. Partner Tracker: CEO Console → Partners → the yellow notice should be gone. Open **Add partners** and paste
+   the partner list, then save one rental and mark it cancelled as a test.
 5. Test the busy switch: dispatch → Chat → Turn Off → booking-page chat says "Team busy". Then Make Available.
 
 ## 1. Check the chat wording is live (2 min)

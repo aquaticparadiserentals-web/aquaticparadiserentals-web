@@ -1889,6 +1889,136 @@ function markHandoffsPaid(p) {
   }
 }
 
+// ── PARTNER TRACKER (CEO Console → Partners) ──
+// Owner only. PARTNER_LEDGER holds one row per rental a partner sent us, with
+// the commission worked out HERE (never trusted from the page). PARTNER_LIST is
+// who we offered a partnership and what they said.
+var PARTNER_LEDGER_SHEET = 'PARTNER_LEDGER';
+var PARTNER_LIST_SHEET = 'PARTNER_LIST';
+var PARTNER_LEDGER_FIELDS = ['id', 'createdAt', 'date', 'code', 'partner', 'guest', 'gear', 'total', 'pct', 'commission', 'status', 'paidAt', 'ref', 'note'];
+var PARTNER_LIST_FIELDS = ['name', 'status', 'contact', 'next', 'updatedAt'];
+var PARTNER_ENTRY_STATUSES = ['booked', 'finished', 'cancelled'];
+var PARTNER_STATUSES = ['yes', 'replied', 'sent', 'notreached', 'no'];
+
+// Public, no data. The page checks this before it posts (an unknown POST action
+// falls through to saveBooking).
+function partnerInfo() { return { ok: true, partnerTracker: { v: 1 } }; }
+
+function _partnerTrackerSheet(name, fields) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(fields);
+    sh.getRange('1:1').setFontWeight('bold');
+  }
+  return sh;
+}
+function _isoCell(v) { return v instanceof Date ? v.toISOString() : String(v || ''); }
+// Text kept safe with a leading ' (see _safe) is shown without it.
+function _plainCell(v) { return String(v === undefined || v === null ? '' : v).replace(/^'(?=[=+\-@])/, ''); }
+function _partnerCommission(total, pct) { return Math.round((total * pct / 100 + 1e-9) * 100) / 100; }
+
+function getPartnerTracker() {
+  try {
+    var entries = _partnerTrackerSheet(PARTNER_LEDGER_SHEET, PARTNER_LEDGER_FIELDS).getDataRange().getValues().slice(1)
+      .filter(function (r) { return r[0]; }).map(function (r) {
+        return { id: String(r[0]), createdAt: _isoCell(r[1]), date: _dateCellToStr(r[2]), code: String(r[3]), partner: _plainCell(r[4]),
+          guest: _plainCell(r[5]), gear: _plainCell(r[6]), total: Number(r[7]) || 0, pct: Number(r[8]) || 0, commission: Number(r[9]) || 0,
+          status: String(r[10]), paidAt: _isoCell(r[11]), ref: _plainCell(r[12]), note: _plainCell(r[13]) };
+      }).reverse();
+    var list = _partnerTrackerSheet(PARTNER_LIST_SHEET, PARTNER_LIST_FIELDS).getDataRange().getValues().slice(1)
+      .filter(function (r) { return r[0]; }).map(function (r) {
+        return { name: _plainCell(r[0]), status: String(r[1]), contact: _plainCell(r[2]), next: _plainCell(r[3]) };
+      });
+    return { ok: true, entries: entries, list: list };
+  } catch (err) {
+    return _fail('getPartnerTracker', err);
+  }
+}
+
+function _withPartnerLock(where, fn) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch (busyErr) { return { ok: false, error: 'Busy. NOT saved, please try again.' }; }
+  try { return fn(); } catch (err) { return _fail(where, err); } finally { lock.releaseLock(); }
+}
+
+function savePartnerEntry(p) {
+  p = p || {};
+  var partner = String(p.partner || '').trim().slice(0, 60);
+  var total = Number(p.total), pct = Number(p.pct);
+  var status = String(p.status || 'booked');
+  var ref = String(p.ref || '').trim().slice(0, 40);
+  if (!partner) return { ok: false, error: 'Pick a partner' };
+  var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(p.date || ''));
+  var d = dm && new Date(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]));
+  if (!d || d.getMonth() !== Number(dm[2]) - 1) return { ok: false, error: 'Pick the rental date' };
+  if (!isFinite(total) || total <= 0 || total > 100000) return { ok: false, error: 'Enter the rental total' };
+  if (!isFinite(pct) || pct < 0 || pct > 50 || p.pct === '' || p.pct === null) return { ok: false, error: 'Commission must be between 0 and 50%' };
+  if (PARTNER_ENTRY_STATUSES.indexOf(status) === -1) return { ok: false, error: 'Invalid status' };
+  total = Math.round(total * 100) / 100;
+  var commission = _partnerCommission(total, pct);
+  // What the owner saw on the calculator must be what gets saved.
+  if (p.commission !== undefined && Math.abs(Number(p.commission) - commission) > 0.005) return { ok: false, error: 'The commission does not match. Please check the total again.' };
+  return _withPartnerLock('savePartnerEntry', function () {
+    var sh = _partnerTrackerSheet(PARTNER_LEDGER_SHEET, PARTNER_LEDGER_FIELDS), rows = sh.getDataRange().getValues();
+    if (ref) for (var i = 1; i < rows.length; i++) {
+      if (_plainCell(rows[i][12]).toUpperCase() === ref.toUpperCase() && rows[i][10] !== 'cancelled') return { ok: false, error: 'Booking ' + ref + ' is already in the tracker' };
+    }
+    var id = 'pl-' + Utilities.getUuid().slice(0, 13);
+    sh.appendRow([id, new Date().toISOString(), p.date, String(p.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24), _safe(partner, ''),
+      _safe(String(p.guest || '').trim().slice(0, 60), ''), _safe(String(p.gear || '').trim().slice(0, 200), ''), total, pct, commission, status, '', _safe(ref, ''),
+      _safe(String(p.note || '').trim().slice(0, 200), '')]);
+    return { ok: true, id: id, commission: commission };
+  });
+}
+
+// Change a rental's status, or mark the partner paid / not paid.
+function updatePartnerEntry(p) {
+  p = p || {};
+  if (p.status !== undefined && PARTNER_ENTRY_STATUSES.indexOf(p.status) === -1) return { ok: false, error: 'Invalid status' };
+  if (p.status === undefined && typeof p.paid !== 'boolean') return { ok: false, error: 'Nothing to change' };
+  return _withPartnerLock('updatePartnerEntry', function () {
+    var sh = _partnerTrackerSheet(PARTNER_LEDGER_SHEET, PARTNER_LEDGER_FIELDS), rows = sh.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) !== String(p.id)) continue;
+      if (p.status !== undefined) {
+        if (rows[i][11]) return { ok: false, error: 'This partner is already marked paid. Undo that first.' };
+        sh.getRange(i + 1, 11).setValue(p.status);
+      } else {
+        if (p.paid && rows[i][10] !== 'finished') return { ok: false, error: 'Mark the rental finished first' };
+        sh.getRange(i + 1, 12).setValue(p.paid ? (_isoCell(rows[i][11]) || new Date().toISOString()) : '');
+      }
+      return { ok: true };
+    }
+    return { ok: false, error: 'Not found' };
+  });
+}
+
+// Add or update partners by name. Only the fields sent are changed.
+function savePartnerList(p) {
+  var items = (p && p.items) || [];
+  if (!Array.isArray(items) || !items.length || items.length > 100) return { ok: false, error: 'Add at least one partner' };
+  for (var k = 0; k < items.length; k++) {
+    var it = items[k] || {};
+    if (!String(it.name || '').trim()) return { ok: false, error: 'Line ' + (k + 1) + ': add a name' };
+    if (it.status !== undefined && PARTNER_STATUSES.indexOf(it.status) === -1) return { ok: false, error: 'Line ' + (k + 1) + ': unknown status' };
+  }
+  return _withPartnerLock('savePartnerList', function () {
+    var sh = _partnerTrackerSheet(PARTNER_LIST_SHEET, PARTNER_LIST_FIELDS), rows = sh.getDataRange().getValues(), now = new Date().toISOString();
+    items.forEach(function (x) {
+      var name = String(x.name).trim().slice(0, 60), at = -1;
+      for (var i = 1; i < rows.length; i++) if (_plainCell(rows[i][0]).toLowerCase() === name.toLowerCase()) at = i;
+      var old = at === -1 ? ['', 'sent', '', '', ''] : rows[at];
+      var row = [at === -1 ? _safe(name, '') : old[0], x.status === undefined ? old[1] : x.status,
+        x.contact === undefined ? old[2] : _safe(String(x.contact).trim().slice(0, 120), ''), x.next === undefined ? old[3] : _safe(String(x.next).trim().slice(0, 160), ''), now];
+      if (at === -1) { sh.appendRow(row); rows.push(row); }
+      else { sh.getRange(at + 1, 1, 1, 5).setValues([row]); rows[at] = row; }
+    });
+    return { ok: true, saved: items.length };
+  });
+}
+
 function _findBooking(ref) {
   var data = _sheet().getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
@@ -3308,6 +3438,10 @@ function doGet(e) {
       // has the academy actions (see _academyRoute).
       return _json(academyInfo());
     }
+    if (p.action === 'partnerInfo') {
+      // Public, no data: tells the CEO Console the partner tracker exists.
+      return _json(partnerInfo());
+    }
     if (p.action === 'gearInfo') {
       // Public, no data: tells gear-scan.html the scanner actions exist.
       return _json(gearInfo());
@@ -3560,6 +3694,14 @@ function doPost(e) {
     }
     if (payload.action === 'getAvailability') {
       return _json(getAvailability(payload));
+    }
+    if (['getPartnerTracker', 'savePartnerEntry', 'updatePartnerEntry', 'savePartnerList'].indexOf(payload.action) !== -1) {
+      // Owner-only: who sent guests and what we owe them.
+      if (!_authOk(payload)) return _json({ ok: false, error: 'Unauthorized' });
+      if (payload.action === 'getPartnerTracker') return _json(getPartnerTracker());
+      if (payload.action === 'savePartnerEntry') return _json(savePartnerEntry(payload));
+      if (payload.action === 'updatePartnerEntry') return _json(updatePartnerEntry(payload));
+      return _json(savePartnerList(payload));
     }
     if (['getStockOverview', 'setStock', 'createDeal', 'endDeal', 'setTelegramToken', 'connectTelegram', 'testAlarm', 'sendBriefing', 'setSmsConfig', 'testSms', 'setWaConfig', 'testWa', 'setCmbConfig', 'testCmb', 'setCmbBackup', 'testCmbBackup', 'getHandoffs', 'setBeachPartners', 'markHandoffsPaid', 'setBankGuide', 'setAiConfig'].indexOf(payload.action) !== -1) {
       // Owner-only: stock counts, deals, the alarm phone and beach partners.
