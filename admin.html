@@ -122,7 +122,10 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
 .bk-status.pending{background:rgba(240,169,59,0.18);color:var(--gold)}
 .bk-status.confirmed{background:rgba(52,211,153,0.18);color:var(--green)}
 .bk-status.delivering{background:rgba(79,184,204,0.18);color:var(--teal)}
-.bk-status.done{background:var(--line);color:var(--muted)}
+.bk-status.done{background:none;color:var(--green);padding-right:0}
+.bk-finished{margin-top:18px}
+.bk-finished>summary{cursor:pointer;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:0.85rem;font-weight:700;margin-bottom:10px}
+.bk-btn.bk-del{background:transparent;color:var(--coral);border:1px solid var(--coral)}
 .bk-name{font-size:0.95rem;font-weight:700;color:var(--ink);margin-bottom:2px}
 .bk-detail{font-size:0.78rem;color:var(--muted);line-height:1.5}
 .bk-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
@@ -1543,13 +1546,13 @@ function renderBookings() {
     el.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)">No bookings yet today.<br/><br/><a href="index.html" style="color:var(--teal)">Open booking form →</a></div>';
     return;
   }
-  el.innerHTML = allBookings.slice().reverse().map(b => {
+  const card = b => {
     b = b || {};
     const ref = String(b.ref === undefined || b.ref === null || b.ref === '' ? 'N/A' : b.ref);
     const refAttr = escapeHtml(ref);
     const state = bookingStates[ref] || 'pending';
     const statusClass = state==='done'?'done':state==='delivering'?'delivering':state==='confirmed'?'confirmed':'pending';
-    const statusLabel = state==='done'?'Done':state==='delivering'?'Delivering':state==='confirmed'?'Confirmed':'Pending';
+    const statusLabel = state==='done'?'✓ Finished':state==='delivering'?'Delivering':state==='confirmed'?'Confirmed':'Pending';
     const fname = b.fname || 'N/A';
     const waMsg = encodeURIComponent(`Hi ${fname!=='N/A'?fname:'there'}! 👋 Your booking with Aquatic Paradise Rentals is confirmed. Gear: ${b.gear||'N/A'}. Duration: ${b.duration||'N/A'}. Total: XCD ${b.total||'0'}. See you at the beach! 🌊`);
     const phone = String(b.phone||'').replace(/\D/g,'');
@@ -1585,7 +1588,8 @@ function renderBookings() {
       ${depositBadge(b)}
       <div class="bk-actions">
         ${state==='pending'?`<button class="bk-btn confirm" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'confirmed')">Confirm</button>`:''}
-        ${state!=='done'?`<button class="bk-btn done-btn" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'done')">Done</button>`:''}
+        ${state!=='done'?`<button class="bk-btn done-btn" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'done')">Mark finished</button>`:`<button class="bk-btn" data-ref="${refAttr}" onclick="setBkState(this.dataset.ref,'confirmed')">Move back to live</button>`}
+        <button class="bk-btn bk-del" data-ref="${refAttr}" onclick="dspDeleteBooking(this.dataset.ref)">Delete</button>
         ${phone?`<a class="bk-btn wa" href="https://wa.me/${encodeURIComponent(phone)}?text=${waMsg}" target="_blank">WhatsApp</a>`:''}
         <button class="bk-btn" data-ref="${refAttr}" onclick="notifyDelivery(this.dataset.ref)">Notify Driver</button>
         ${b.idPhotoUrl && /^https?:/.test(b.idPhotoUrl)?`<button class="bk-btn" data-ref="${refAttr}" onclick="viewIdPhoto(this.dataset.ref)">View ID</button>`:''}
@@ -1607,7 +1611,14 @@ function renderBookings() {
         <button class="bk-btn" style="flex:0 0 auto" data-ref="${refAttr}" onclick="markDepositReceivedUI(this.dataset.ref)">Mark Received</button>
       </div>
     </div>`;
-  }).join('');
+  };
+  // Finished bookings fold away, so the page opens on the ones that still need work.
+  const wasOpen = !!el.querySelector('.bk-finished[open]');
+  const list = allBookings.slice().reverse().map(b => b || {});
+  const isDone = b => bookingStates[String(b.ref)] === 'done';
+  const live = list.filter(b => !isDone(b)), finished = list.filter(isDone);
+  el.innerHTML = (live.length ? live.map(card).join('') : '<div style="text-align:center;padding:28px;color:var(--muted)">No live bookings right now.</div>')
+    + (finished.length ? `<details class="bk-finished"${wasOpen?' open':''}><summary>Finished bookings (${finished.length})</summary>${finished.map(card).join('')}</details>` : '');
 }
 
 function depositBadge(b) {
@@ -1676,6 +1687,7 @@ async function markDepositReceivedUI(ref, confirmOverwrite) {
 async function setBkState(ref, state) {
   // Optimistic local update so the UI responds instantly; the backend call
   // below is what actually makes this visible to other staff/devices.
+  const prevState = bookingStates[ref];
   bookingStates[ref] = state;
   localStorage.setItem('apr_bk_states', JSON.stringify(bookingStates));
   renderBookings();
@@ -1693,7 +1705,7 @@ async function setBkState(ref, state) {
     if (b) b.status = state;
   } catch (err) {
     if (/^Not enough gear/.test(err.message)) { // refused: put the card back as it was
-      delete bookingStates[ref];
+      if (prevState) bookingStates[ref] = prevState; else delete bookingStates[ref];
       localStorage.setItem('apr_bk_states', JSON.stringify(bookingStates));
       renderBookings(); updateKPIs();
       showToast(err.message, 'warn');
@@ -1842,8 +1854,12 @@ async function dspDeleteBooking(ref) {
     const data = await res.json();
     if (!data || !data.ok) throw new Error((data && data.error) || 'Failed');
     dispatchBookings = dispatchBookings.filter(b => b && b.ref !== ref);
+    allBookings = allBookings.filter(b => b && b.ref !== ref);
+    delete bookingStates[ref];
+    localStorage.setItem('apr_bk_states', JSON.stringify(bookingStates));
     stopAutoTrackingAdmin(ref);
     renderDispatchAdmin();
+    renderBookings(); updateKPIs(); renderWeekStrip();
     addLog(`Deleted booking ${ref}`);
     showToast('Booking deleted','ok');
   } catch (err) {
