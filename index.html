@@ -157,6 +157,7 @@
 }
 </script>
 <link rel="manifest" href="manifest.json"/>
+<meta name="apple-mobile-web-app-title" content="APR Bequia"/>
 <link rel="icon" type="image/png" sizes="48x48" href="/icons/icon-48.png"/>
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"/>
 <link rel="apple-touch-icon" href="/icons/icon-180.png"/>
@@ -641,7 +642,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
   </nav>
 </header>
 <div id="iosInstallBanner" style="display:none;background:#0A4A5A;color:#fff;padding:10px 16px;font-size:0.82rem;text-align:center;line-height:1.4">
-  Install this app: tap the <strong>Share</strong> button below, then <strong>"Add to Home Screen"</strong>
+  Keep our app on your phone: tap <strong>Share</strong>, then <strong>"Add to Home Screen"</strong>. <a href="get-app.html" style="color:#fff;font-weight:700">Show me how</a>
   <button onclick="document.getElementById('iosInstallBanner').style.display='none'" style="margin-left:8px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:2px 9px;font-size:0.75rem;cursor:pointer">Got it</button>
 </div>
 
@@ -836,6 +837,7 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
       <a href="gear-guide.html" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--teal);font-weight:600" data-i18n="link_gear_guide">Gear Guide — inflate &amp; pack down your board (with read-aloud) →</a>
       <a href="cpr-guide.html" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--coral);font-weight:700" data-i18n="link_cpr_guide">Emergency &amp; CPR Guide — with voice control →</a>
       <a href="privacy.html" target="_blank" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--teal);font-weight:600" data-i18n="link_privacy">Privacy Notice — what we keep &amp; for how long →</a>
+      <a href="get-app.html" style="display:block;margin-top:6px;font-size:0.78rem;color:var(--teal);font-weight:600">Get our app on your phone (iPhone &amp; Android) →</a>
     </div>
 
     <div class="info-card" style="margin-bottom:22px;padding:16px">
@@ -3713,15 +3715,13 @@ window.addEventListener('appinstalled', () => {
 });
 
 // iOS Safari has no beforeinstallprompt API at all — there's no button that can trigger
-// an install there. Show manual "Add to Home Screen" instructions instead, but only on
-// iOS Safari itself (not Chrome-on-iOS, which is Safari under the hood but can't install),
-// and only if the site isn't already running as an installed standalone app.
+// an install there. Show manual "Add to Home Screen" instructions instead (Safari and,
+// since iOS 16.4, Chrome and Edge can all do it), unless it is already installed.
 (function () {
   const ua = navigator.userAgent;
   const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
-  const isSafari = /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(ua);
   const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-  if (isIOS && isSafari && !isStandalone && !localStorage.getItem('aprIosBannerDismissed')) {
+  if (isIOS && !isStandalone && !localStorage.getItem('aprIosBannerDismissed')) {
     document.getElementById('iosInstallBanner').style.display = 'block';
   }
 })();

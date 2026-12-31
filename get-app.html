@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Get our app | Aquatic Paradise Rentals, Bequia</title>
+<meta name="description" content="Put the Aquatic Paradise Rentals app on your iPhone or Android phone. Free, no app store needed."/>
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/icon-48.png"/>
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"/>
+<link rel="apple-touch-icon" href="/icons/icon-180.png"/>
+<link rel="manifest" href="manifest.json"/>
+<meta name="apple-mobile-web-app-title" content="APR Bequia"/>
+<meta name="theme-color" content="#0B1E33"/>
+<style>
+@import url('fonts/fonts.css');
+:root{--teal:#0E7C90;--navy:#0B1E33;--ink:#101828;--muted:#5D6779;--line:#E4E7EC;--bg:#F4F6F8;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--teal:#7FD1E0;--navy:#070E1A;--ink:#E7EBF3;--muted:#9AA6BA;--line:#232E44;--bg:#0B1220;--card:#111A2C}}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:1rem/1.55 'Inter',-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+header{background:var(--navy);padding:28px 18px;text-align:center;color:#fff}
+header img{width:84px;height:84px;border-radius:20px}
+h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:1.6rem;margin-top:12px}
+header p{font-size:.95rem;color:rgba(255,255,255,.8);margin-top:4px}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:12px}
+h2{font-size:1.1rem;margin-bottom:8px}
+ol{padding-left:22px}li+li{margin-top:6px}
+.note{color:var(--muted);font-size:.9rem;margin-top:10px}
+.big{display:block;width:100%;min-height:52px;border:0;border-radius:12px;background:#0E7C90;color:#fff;font:600 1.05rem 'Inter',sans-serif;cursor:pointer;margin-bottom:12px}
+[hidden]{display:none!important}
+a{color:var(--teal);font-weight:600}
+.back{display:block;text-align:center;padding:12px}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/icon-192.png" alt="Aquatic Paradise Rentals logo" width="84" height="84"/>
+  <h1>Get our app</h1>
+  <p>Free, and no app store needed.</p>
+</header>
+<main>
+  <section id="done" hidden><h2>You have it</h2><p>Look for the Aquatic Paradise Rentals logo on your phone.</p></section>
+  <button class="big" id="install" hidden>Install the app</button>
+  <section id="inapp" hidden><h2>First, open this page in your browser</h2><p>You are inside another app. Tap the three dots, then choose <b>Open in browser</b> or <b>Open in Safari</b>.</p></section>
+  <div id="steps">
+  <section id="iphone"><h2>iPhone and iPad</h2>
+    <ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>, the square with an arrow pointing up. If you don't see it, tap the three dots first.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol></section>
+  <section id="android"><h2>Android</h2>
+    <ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the three dots at the top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Tap <b>Install</b>.</li></ol></section>
+  </div>
+  <a class="back" href="index.html">Book your gear</a>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, ua = navigator.userAgent, ask = null;
+  var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) { $('done').hidden = false; $('steps').hidden = true; }
+  if (/FBAN|FBAV|Instagram|WhatsApp|TikTok|musical_ly/i.test(ua)) $('inapp').hidden = false;
+  if (/Android/.test(ua)) $('steps').insertBefore($('android'), $('iphone'));
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; if (!ios) $('install').hidden = false; });
+  $('install').onclick = function () { if (!ask) return; ask.prompt(); ask = null; $('install').hidden = true; };
+  addEventListener('appinstalled', function () { $('done').hidden = false; $('install').hidden = true; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>

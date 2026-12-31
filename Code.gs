@@ -267,6 +267,26 @@ function _pinRecordFailure(role) {
   var key = _pinLockoutKey(role);
   var current = Number(cache.get(key)) || 0;
   cache.put(key, String(current + 1), PIN_LOCKOUT_SECONDS);
+  if (current + 1 === PIN_LOCKOUT_MAX_ATTEMPTS) {
+    var where = role === 'admin' ? 'CEO Console' : 'staff app';
+    _securityEmail('someone is guessing the ' + where + ' sign-in',
+      'There were ' + PIN_LOCKOUT_MAX_ATTEMPTS + ' wrong tries to sign in to the ' + where + '. It is now locked for ' + (PIN_LOCKOUT_SECONDS / 60) + ' minutes. Nobody got in.\n\n' +
+      'If it was you or your staff, do nothing.\n' +
+      'If not, change the ' + (role === 'admin' ? 'CEO password' : 'staff PIN') + ' in the CEO Console, under Settings.');
+  }
+}
+
+// Tells the owner about sign-ins and changed passwords. Never holds a PIN or
+// password, and a mail problem never blocks the sign-in itself.
+function _securityEmail(what, text) {
+  try {
+    GmailApp.sendEmail(NOTIFY_EMAIL, 'APR security alert: ' + what,
+      text + '\n\nTime in Bequia: ' + Utilities.formatDate(new Date(), 'America/St_Vincent', 'EEE d MMM yyyy, h:mm a'));
+  } catch (err) { _logError('_securityEmail', err); }
+}
+function _ceoSignInEmail() {
+  _securityEmail('someone signed in to the CEO Console',
+    'If this was you, do nothing.\nIf it was not you, open the CEO Console now, go to Settings, turn on Emergency Lockdown and change your password. Changing it signs everyone else out.');
 }
 
 function _pinClearFailures(role) {
@@ -293,6 +313,7 @@ function verifyPin(p) {
         return { ok: false, error: 'Incorrect password' };
       }
       _pinClearFailures(p.role);
+      _ceoSignInEmail();
       return { ok: true, token: APP_TOKEN, ceo: true };
     }
 
@@ -306,6 +327,7 @@ function verifyPin(p) {
     }
 
     _pinClearFailures(p.role);
+    if (p.role === 'admin') _ceoSignInEmail();
     return { ok: true, token: p.role === 'staff' ? STAFF_TOKEN : APP_TOKEN };
   } catch (err) {
     return _fail('verifyPin', err);
@@ -359,6 +381,7 @@ function _setCeoPassword(password) {
   props.setProperty('APR_CEO_PASS_HASH', _hashCeoPassword(salt, password));
   props.setProperty('APR_APP_TOKEN', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''));
   _pinClearFailures('admin');
+  _securityEmail('the CEO password was changed', 'Everyone who was signed in to the CEO Console has been signed out.\nIf you did not change it, get in touch with whoever looks after the system right away.');
   return { ok: true, relogin: true };
 }
 
@@ -387,6 +410,7 @@ function changePin(p) {
     // Admin: this admin session ends too, and the owner signs in again.
     props.setProperty(p.role === 'staff' ? 'APR_STAFF_TOKEN' : 'APR_APP_TOKEN', _newToken());
     _pinClearFailures(p.role);
+    _securityEmail('the ' + (p.role === 'admin' ? 'CEO Console' : 'staff') + ' PIN was changed', 'Everyone signed in with the old PIN has been signed out.\nIf you did not change it, open the CEO Console, change it again and turn on Emergency Lockdown.');
     return { ok: true, relogin: p.role === 'admin', signedOut: p.role };
   } catch (err) {
     return _fail('changePin', err);

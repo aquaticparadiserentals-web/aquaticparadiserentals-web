@@ -33,6 +33,7 @@ function makeEnv() {
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     Utilities: {
+      formatDate: (d, tz, f) => f === 'H' ? String((d.getUTCHours() + 20) % 24) : f === 'yyyy-MM-dd' ? new Date(d.getTime() - 144e5).toISOString().slice(0, 10) : d.toISOString(),
       getUuid: () => { uuidN++; return ('0000000' + uuidN.toString(16)).slice(-8) + '-aaaa-bbbb-cccc-' + ('00000000000' + uuidN).slice(-12); },
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: b => Buffer.from(b).toString('base64'),
       newBlob: (bytes, mime, name) => ({ bytes, mime, name, getBytes: () => bytes, getContentType: () => mime }),

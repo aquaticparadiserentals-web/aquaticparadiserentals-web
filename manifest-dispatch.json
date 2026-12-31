@@ -1,0 +1,32 @@
+{
+  "id": "/dispatch.html",
+  "name": "APR Dispatch",
+  "short_name": "APR Dispatch",
+  "description": "Bookings and deliveries for the Aquatic Paradise Rentals team",
+  "start_url": "./dispatch.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070E1A",
+  "theme_color": "#070E1A",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "lang": "en"
+}
