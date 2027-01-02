@@ -32,6 +32,8 @@ def main():
             print('Before the backend update')
             net = OldNet(); ctx, pg = H.new_page(br, net); sign_in(pg)
             ok('not switched on yet' in pg.inner_text('#ptkNotice'), 'says saving is off')
+            ok(pg.is_visible('#ptkSheet') and pg.get_attribute('#ptkSheet', 'href').startswith('https://claude.ai/artifact/'), 'the partner sheet opens from the CEO section')
+            pg.locator('#asec-partners').screenshot(path='/tmp/p.png')
             pg.click('button[aria-label="One more Floating tube"]')
             ok('6.75' in pg.inner_text('#ptkResult'), 'calculator still works')
             ok(pg.is_disabled('#ptkSave'), 'save is off')
