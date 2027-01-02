@@ -739,6 +739,7 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
       <div><label class="ptk-l" for="ptkDate">Rental date</label><input type="date" id="ptkDate" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"/></div>
       <div><label class="ptk-l" for="ptkLen">How long</label><select id="ptkLen" onchange="ptkRender(Object.values(ptkQty).some(Boolean))" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"></select></div>
     </div>
+    <div style="margin-top:12px"><label class="ptk-l" for="ptkPack">Pack (or pick the gear below)</label><select id="ptkPack" onchange="ptkPickPack(this.value)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.85rem"></select></div>
     <div class="ptk-l" style="margin-top:12px">Gear</div>
     <div id="ptkGear"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
@@ -761,6 +762,8 @@ body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:non
       <button class="stock-btn ghost" style="flex:0 0 90px" onclick="ptkClear()">Clear</button>
     </div>
   </div>
+
+  <details class="card" style="margin-bottom:16px"><summary style="cursor:pointer;font-size:0.9rem;font-weight:800;min-height:28px">Price list and packs</summary><div id="ptkPrices"></div></details>
 
   <div id="ptkWeb"></div>
   <div id="ptkEntries"></div>
@@ -4311,6 +4314,21 @@ const PTK_GEAR = [
   { id:'FLC', name:'Floating lounge chair', prices:[null, 10, null, null, 20, 35, 90] },
   { id:'BPG', name:'Beach paddle games', prices:[null, 8, null, null, 15, 25, 60] },
 ];
+// Packs: same gear and prices as index.html PACKAGES and FLOAT_PACKS. No `price`
+// means the gear prices added up. `len` is the place in PTK_LENGTHS.
+const PTK_PACKS = [
+  { name:'Chill Day', len:4, uses:{FLC:2,FLT:2} },
+  { name:'Snorkel Day', len:4, uses:{SNK:2} },
+  { name:'Paddle Board Day', len:4, uses:{SUP:1} },
+  { name:'Day Rental Combo', len:4, uses:{SUP:1,SNK:1}, price:150 },
+  { name:'Paddle Board + Snorkel Duo', len:4, uses:{SUP:1,SNK:2}, price:195 },
+  { name:'Family Package', len:4, uses:{SUP:2,FLT:1,SNK:1}, price:285 },
+  { name:'Weekend Pack', len:5, uses:{FLC:2,FLT:2} },
+  { name:'Week Pack', len:6, uses:{FLC:2,FLT:2} },
+  { name:'Snorkel + Float Pack', len:6, uses:{FLC:2,FLT:2,SNK:2} },
+];
+const ptkPackPrice = k => k.price || Object.entries(k.uses).reduce((s, [id, q]) => s + PTK_GEAR.find(g => g.id === id).prices[k.len] * q, 0);
+const ptkPackGear = k => Object.entries(k.uses).map(([id, q]) => q + ' ' + PTK_GEAR.find(g => g.id === id).name.toLowerCase() + (q > 1 ? 's' : '')).join(', ');
 const PTK_STATUS = { yes:'Said yes', replied:'Replied', sent:'Offer sent', notreached:'Not reached', no:'Said no' };
 let ptkReady = null, ptkData = { entries: [], list: [] }, ptkQty = {}, ptkGearText = '', ptkBusy = false;
 const ptkEl = id => document.getElementById(id);
@@ -4321,6 +4339,8 @@ const ptkShare = (total, pct) => Math.round((total * pct / 100 + 1e-9) * 100) / 
 async function ptkOpen() {
   if (!ptkEl('ptkLen').options.length) {
     ptkEl('ptkLen').innerHTML = PTK_LENGTHS.map((l, i) => `<option value="${i}">${l}</option>`).join('');
+    ptkEl('ptkPack').innerHTML = '<option value="">No pack</option>' + PTK_PACKS.map((k, i) => `<option value="${i}">${k.name}, ${PTK_LENGTHS[k.len]}, XCD ${ptkPackPrice(k)}</option>`).join('');
+    ptkRenderPrices();
     ptkClear();
   }
   ptkFillPartners();
@@ -4355,6 +4375,23 @@ function ptkPartnerChanged() {
   if (p) ptkEl('ptkPct').value = p.pct;
   ptkRender(false);
 }
+function ptkPickPack(i) {
+  const k = PTK_PACKS[i]; ptkQty = k ? Object.assign({}, k.uses) : {};
+  if (k) ptkEl('ptkLen').value = String(k.len);
+  ptkRender(true);
+  if (k) { ptkEl('ptkPack').value = i; ptkEl('ptkTotal').value = ptkPackPrice(k); ptkGearText = `${k.name} (${ptkPackGear(k)}), ${PTK_LENGTHS[k.len]}`; ptkRender(false); }
+}
+function ptkRenderPrices() {
+  const both = n => n === null ? '–' : `${n}<br><span style="color:var(--muted)">$${Math.round(n / 2.7)}</span>`;
+  const th = 'text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap', td = 'text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top', first = ';text-align:left;white-space:normal;min-width:96px';
+  const wrap = t => `<div style="overflow-x:auto;margin-top:10px" tabindex="0" role="region" aria-label="Prices, scroll sideways"><table style="border-collapse:collapse;width:100%;font-size:0.78rem;font-variant-numeric:tabular-nums">${t}</table></div>`;
+  ptkEl('ptkPrices').innerHTML = `<p style="font-size:0.75rem;color:var(--muted);margin-top:8px">Top number is XCD. Under it is US$, rounded.</p>` +
+    wrap(`<tr><th style="${th}${first}">Gear</th>${['30 min', '1 hour', '2 hours', 'Half day', 'Full day', 'Weekend', '7 days'].map(l => `<th style="${th}">${l}</th>`).join('')}</tr>` +
+      PTK_GEAR.map(g => `<tr><th style="${td}${first}">${g.name}</th>${g.prices.map(p => `<td style="${td}">${both(p)}</td>`).join('')}</tr>`).join('')) +
+    wrap(`<tr><th style="${th}${first}">Pack</th><th style="${th}">Price</th><th style="${th}">Partner's 15%</th></tr>` +
+      PTK_PACKS.map(k => `<tr><th style="${td}${first}">${k.name}<br><span style="font-weight:400;color:var(--muted)">${ptkPackGear(k)}, ${PTK_LENGTHS[k.len]}</span></th><td style="${td}">${both(ptkPackPrice(k))}</td><td style="${td}">${ptkMoney(ptkShare(ptkPackPrice(k), 15))}</td></tr>`).join('')) +
+    `<p style="font-size:0.75rem;color:var(--muted);margin-top:10px">Beach delivery, harbour pick-up and life jackets are free. Villa delivery is XCD 60 (about US$22). The deposit is 25%, at least XCD 20.</p>`;
+}
 function ptkStep(id, by) { ptkQty[id] = Math.max(0, Math.min(20, (ptkQty[id] || 0) + by)); ptkRender(true); }
 
 // fromGear: the gear or length changed, so work the total out again.
@@ -4370,6 +4407,7 @@ function ptkRender(fromGear) {
     </div>`; }).join('');
   const picked = PTK_GEAR.filter(g => ptkQty[g.id]);
   if (fromGear) {
+    ptkEl('ptkPack').value = '';
     ptkGearText = picked.length ? picked.map(g => g.name + ' x' + ptkQty[g.id]).join(', ') + ', ' + PTK_LENGTHS[len] : '';
     const sum = picked.reduce((s, g) => s + g.prices[len] * ptkQty[g.id], 0);
     ptkEl('ptkTotal').value = sum || '';
@@ -4386,7 +4424,7 @@ function ptkClear() {
   ['ptkTotal', 'ptkGuest', 'ptkRef', 'ptkNote', 'ptkOther'].forEach(id => { ptkEl(id).value = ''; });
   const n = new Date(), p2 = x => String(x).padStart(2, '0');
   ptkEl('ptkDate').value = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`;
-  ptkEl('ptkLen').value = '4'; ptkEl('ptkPct').value = 15; ptkEl('ptkStatus').value = 'booked'; ptkEl('ptkPartner').value = '';
+  ptkEl('ptkLen').value = '4'; ptkEl('ptkPack').value = ''; ptkEl('ptkPct').value = 15; ptkEl('ptkStatus').value = 'booked'; ptkEl('ptkPartner').value = '';
   ptkEl('ptkOtherWrap').style.display = 'none'; ptkEl('ptkMsg').textContent = '';
   ptkRender(false);
 }
@@ -4473,20 +4511,34 @@ function ptkRenderEntries() {
 
 function ptkRenderPeople() {
   const el = ptkEl('ptkPeople'); if (!ptkReady) { el.innerHTML = ''; return; }
+  // Once the partners are in here, the old sheet would only be a second copy to keep in step.
+  ptkEl('ptkSheet').style.display = ptkData.list.length ? 'none' : 'flex';
+  const sums = p => {
+    const mine = ptkData.entries.filter(e => e.status === 'finished' && e.partner.toLowerCase() === p.name.toLowerCase());
+    const add = f => ptkMoney(mine.filter(f).reduce((s, e) => s + e.commission, 0));
+    return mine.length ? `<br><span style="font-size:0.78rem"><strong>Owed XCD ${add(e => !e.paidAt)}</strong> · Paid XCD ${add(e => !!e.paidAt)} · ${mine.length} finished</span>` : '';
+  };
   el.innerHTML = `<div class="sec-title" style="font-size:0.95rem;margin-top:16px">Who we asked (${ptkData.list.filter(p => p.status === 'yes').length} said yes)</div>` +
     ptkData.list.map((p, i) => `<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center">
-      <div style="flex:1;font-size:0.85rem;overflow-wrap:anywhere"><strong>${escapeHtml(p.name)}</strong><br><span style="font-size:0.74rem;color:var(--muted)">${escapeHtml([p.contact, p.next].filter(Boolean).join(' · '))}</span></div>
+      <div style="flex:1;font-size:0.85rem;overflow-wrap:anywhere"><strong>${escapeHtml(p.name)}</strong><br><span style="font-size:0.74rem;color:var(--muted)">${escapeHtml([p.contact, p.next].filter(Boolean).join(' · '))}</span>${sums(p)}<br><button class="bk-btn ptk-act" style="margin-top:6px" aria-label="Change ${escapeHtml(p.name)}" onclick="ptkEdit(${i})">Change</button></div>
       <select aria-label="Status of ${escapeHtml(p.name)}" onchange="ptkPerson(${i},this.value)" style="padding:10px 6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.78rem">
         ${Object.keys(PTK_STATUS).map(k => `<option value="${k}" ${k === p.status ? 'selected' : ''}>${PTK_STATUS[k]}</option>`).join('')}</select></div>`).join('') +
-    `<details class="card"><summary style="cursor:pointer;font-size:0.82rem;font-weight:700">Add partners</summary>
+    `<details class="card"><summary style="cursor:pointer;font-size:0.82rem;font-weight:700">Add or change partners</summary>
       <label class="ptk-l" for="ptkPaste" style="margin-top:10px">One per line: Name | Status | Contact | Next step</label>
       <textarea id="ptkPaste" rows="5" placeholder="Sunset Villa | Offer sent | Mary, 784 000 0000 | Wait for reply" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font-size:0.82rem"></textarea>
-      <button class="stock-btn" onclick="ptkAddPeople()">Add to the list</button></details>`;
+      <button class="stock-btn" onclick="ptkAddPeople()">Save to the list</button></details>`;
 }
 async function ptkPerson(i, status) {
   const p = ptkData.list[i]; if (!p) return;
   try { await stockApi('savePartnerList', { items: [{ name: p.name, status }] }); showToast('Saved', 'ok'); } catch (err) { showToast(err.message, 'warn'); }
   ptkReload();
+}
+// Puts the partner's line in the box below; saving by the same name updates it.
+function ptkEdit(i) {
+  const p = ptkData.list[i], t = ptkEl('ptkPaste'); if (!p) return;
+  t.closest('details').open = true;
+  t.value = [p.name, PTK_STATUS[p.status] || PTK_STATUS.sent, p.contact, p.next].join(' | ');
+  t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true });
 }
 async function ptkAddPeople() {
   const items = [], bad = [];

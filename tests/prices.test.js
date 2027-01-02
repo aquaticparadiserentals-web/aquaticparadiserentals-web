@@ -77,5 +77,12 @@ const ptkLens = Function('"use strict";return ' + admin.match(/const PTK_LENGTHS
 check('partner calculator lengths', ptkLens.join() === LENGTHS.join());
 for (const g of ptk) check(`partner calculator ${g.id}`, JSON.stringify(g.prices) === JSON.stringify(APPROVED[g.id]));
 
+const packs = Function('"use strict";return ' + admin.match(/const PTK_PACKS = (\[[\s\S]*?\n\]);/)[1])();
+for (const k of packs) {
+  const pkg = PACKAGES[k.name];
+  check(`partner pack ${k.name}`, pkg ? k.price === pkg[0] && k.len === 4 && JSON.stringify(k.uses) === JSON.stringify(pkg[2]) : !k.price);
+}
+const floatPacks = grab('FLOAT_PACKS');
+for (const f of floatPacks) { const k = packs.find((x) => x.name === f.name); check(`partner pack ${f.name}`, k && DURATIONS[k.len].key === f.dur && JSON.stringify(k.uses) === JSON.stringify(f.uses)); }
 console.log(`${passed}/${passed + failed} price checks passed`);
 process.exit(failed ? 1 : 0);
