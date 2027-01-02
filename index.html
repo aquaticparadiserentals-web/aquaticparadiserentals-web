@@ -791,11 +791,11 @@ header .top-links a:hover,header .top-links a.active{color:#fff}
       <textarea id="notes" placeholder="Anything we should know? Skill level, accessibility needs, etc." data-i18n-ph="ph_notes"></textarea>
     </div>
 
-    <div class="section-title" data-i18n="step4_title">5 · Photo ID (Recommended)</div>
+    <div class="section-title" data-i18n="step4_title">5 · Photo ID *</div>
     <div class="id-upload-box">
       <h3 data-i18n="id_upload_h3">Upload a Photo ID</h3>
-      <p class="id-upload-hint" data-i18n="id_upload_hint">Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person at pickup if you'd rather skip this step.</p>
-      <input type="file" id="idPhotoInput" aria-label="Photo ID" class="id-upload-input" accept="image/*" onchange="handleIdPhotoSelect(event)"/>
+      <p class="id-upload-hint" data-i18n="id_upload_hint">Required for every booking. Driver's license, passport, or national ID. It must belong to the person renting, with their face and name clear to see. Only our team can see it, and it is deleted 30 days after your rental ends.</p>
+      <input type="file" id="idPhotoInput" aria-label="Photo ID" aria-required="true" class="id-upload-input" accept="image/*" onchange="handleIdPhotoSelect(event)"/>
       <img id="idPhotoPreview" class="id-upload-preview" alt="ID preview"/>
       <div class="id-upload-status" id="idPhotoStatus"></div>
     </div>
@@ -1154,8 +1154,8 @@ const TRANSLATIONS = {
     label_kids:'Kids in your group (12 and under)', label_hear:'How did you hear about us?',
     opt_select:'-- Select --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Friend / Word of mouth', opt_walked:'Beach / Walked past', opt_whatsapp:'WhatsApp', opt_other:'Other',
     label_notes:'Special Requests / Notes', ph_notes:'Anything we should know? Skill level, accessibility needs, etc.',
-    step4_title:'5 · Photo ID (Recommended)', id_upload_h3:'Upload a Photo ID',
-    id_upload_hint:"Driver's license, passport, or national ID. This helps us verify your rental agreement — you can also show ID in person at pickup if you'd rather skip this step.",
+    step4_title:'5 · Photo ID *', id_upload_h3:'Upload a Photo ID',
+    id_upload_hint:"Required for every booking. Driver's license, passport, or national ID. It must belong to the person renting, with their face and name clear to see. Only our team can see it, and it is deleted 30 days after your rental ends.",
     step5_title:'6 · Safety Waiver', waiver_h3:'Liability &amp; Safety Agreement',
     waiver_agree:'I have read, understood, and agree to the Liability Waiver and Safety Agreement above. I confirm all information provided is accurate.',
     sig_below:'Sign below', btn_clear:'Clear & sign again', sig_prefer_type:'Prefer to type your name instead? →',
@@ -1198,8 +1198,8 @@ const TRANSLATIONS = {
     label_kids:'Enfants dans votre groupe (12 ans et moins)', label_hear:'Comment avez-vous entendu parler de nous ?',
     opt_select:'-- Sélectionnez --', opt_instagram:'Instagram', opt_hotel:'Hôtel / Resort', opt_friend:'Ami / Bouche à oreille', opt_walked:'Plage / En passant', opt_whatsapp:'WhatsApp', opt_other:'Autre',
     label_notes:'Demandes spéciales / Remarques', ph_notes:"Quelque chose que nous devrions savoir ? Niveau, besoins d'accessibilité, etc.",
-    step4_title:"5 · Pièce d'identité (recommandé)", id_upload_h3:"Téléchargez une pièce d'identité",
-    id_upload_hint:"Permis de conduire, passeport ou carte d'identité nationale. Cela nous aide à vérifier votre contrat de location — vous pouvez aussi présenter une pièce d'identité en personne au retrait si vous préférez ignorer cette étape.",
+    step4_title:"5 · Pièce d'identité *", id_upload_h3:"Téléchargez une pièce d'identité",
+    id_upload_hint:"Obligatoire pour chaque réservation. Permis de conduire, passeport ou carte d'identité nationale. Elle doit appartenir à la personne qui loue, avec son visage et son nom bien visibles. Seule notre équipe peut la voir, et elle est supprimée 30 jours après la fin de votre location.",
     step5_title:'6 · Décharge de sécurité', waiver_h3:'Accord de responsabilité et de sécurité',
     waiver_agree:"J'ai lu, compris et j'accepte la décharge de responsabilité et l'accord de sécurité ci-dessus. Je confirme que toutes les informations fournies sont exactes.",
     sig_below:'Signez ci-dessous', btn_clear:'Effacer et resigner', sig_prefer_type:'Vous préférez taper votre nom ? →',
@@ -1242,8 +1242,8 @@ const TRANSLATIONS = {
     label_kids:'Barn i din grupp (12 år och yngre)', label_hear:'Hur hörde du talas om oss?',
     opt_select:'-- Välj --', opt_instagram:'Instagram', opt_hotel:'Hotell / Resort', opt_friend:'Vän / Muntligt', opt_walked:'Strand / Gick förbi', opt_whatsapp:'WhatsApp', opt_other:'Annat',
     label_notes:'Särskilda önskemål / Anteckningar', ph_notes:'Något vi bör veta? Erfarenhetsnivå, tillgänglighetsbehov, etc.',
-    step4_title:'5 · Foto-ID (rekommenderas)', id_upload_h3:'Ladda upp ett foto-ID',
-    id_upload_hint:'Körkort, pass eller nationellt ID. Detta hjälper oss att verifiera ditt hyresavtal — du kan även visa ID personligen vid upphämtning om du hellre hoppar över detta steg.',
+    step4_title:'5 · Foto-ID *', id_upload_h3:'Ladda upp ett foto-ID',
+    id_upload_hint:'Krävs för varje bokning. Körkort, pass eller nationellt ID. Det måste tillhöra personen som hyr, med ansikte och namn tydligt synliga. Bara vårt team kan se det, och det raderas 30 dagar efter att din hyra är slut.',
     step5_title:'6 · Säkerhetsavtal', waiver_h3:'Ansvarsfriskrivning och säkerhetsavtal',
     waiver_agree:'Jag har läst, förstått och godkänner ansvarsfriskrivningen och säkerhetsavtalet ovan. Jag bekräftar att all lämnad information är korrekt.',
     sig_below:'Signera nedan', btn_clear:'Rensa och signera igen', sig_prefer_type:'Vill du hellre skriva ditt namn? →',
@@ -1286,8 +1286,8 @@ const TRANSLATIONS = {
     label_kids:'Niños en tu grupo (12 años o menos)', label_hear:'¿Cómo te enteraste de nosotros?',
     opt_select:'-- Selecciona --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amigo / Boca a boca', opt_walked:'Playa / Pasando por ahí', opt_whatsapp:'WhatsApp', opt_other:'Otro',
     label_notes:'Solicitudes especiales / Notas', ph_notes:'¿Algo que debamos saber? Nivel de experiencia, necesidades de accesibilidad, etc.',
-    step4_title:'5 · Identificación con foto (recomendado)', id_upload_h3:'Sube una identificación con foto',
-    id_upload_hint:'Licencia de conducir, pasaporte o identificación nacional. Esto nos ayuda a verificar tu contrato de alquiler — también puedes mostrar tu identificación en persona al recoger el equipo si prefieres omitir este paso.',
+    step4_title:'5 · Identificación con foto *', id_upload_h3:'Sube una identificación con foto',
+    id_upload_hint:'Obligatorio para cada reserva. Licencia de conducir, pasaporte o identificación nacional. Debe ser de la persona que alquila, con su cara y su nombre bien visibles. Solo nuestro equipo puede verla y se borra 30 días después de que termine tu alquiler.',
     step5_title:'6 · Exención de responsabilidad', waiver_h3:'Acuerdo de responsabilidad y seguridad',
     waiver_agree:'He leído, entendido y acepto la exención de responsabilidad y el acuerdo de seguridad anteriores. Confirmo que toda la información proporcionada es precisa.',
     sig_below:'Firma abajo', btn_clear:'Borrar y firmar de nuevo', sig_prefer_type:'¿Prefieres escribir tu nombre? →',
@@ -1330,8 +1330,8 @@ const TRANSLATIONS = {
     label_kids:'Kinder in deiner Gruppe (12 Jahre und jünger)', label_hear:'Wie hast du von uns erfahren?',
     opt_select:'-- Auswählen --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Freund / Mundpropaganda', opt_walked:'Strand / Vorbeigekommen', opt_whatsapp:'WhatsApp', opt_other:'Sonstiges',
     label_notes:'Besondere Wünsche / Anmerkungen', ph_notes:'Gibt es etwas, das wir wissen sollten? Erfahrungsstufe, Barrierefreiheit usw.',
-    step4_title:'5 · Lichtbildausweis (empfohlen)', id_upload_h3:'Lade einen Lichtbildausweis hoch',
-    id_upload_hint:"Führerschein, Reisepass oder Personalausweis. Das hilft uns, deinen Mietvertrag zu überprüfen — du kannst deinen Ausweis bei der Abholung auch persönlich zeigen, wenn du diesen Schritt lieber überspringen möchtest.",
+    step4_title:'5 · Lichtbildausweis *', id_upload_h3:'Lade einen Lichtbildausweis hoch',
+    id_upload_hint:"Für jede Buchung erforderlich. Führerschein, Reisepass oder Personalausweis. Der Ausweis muss der mietenden Person gehören, Gesicht und Name müssen gut erkennbar sein. Nur unser Team kann es sehen, und es wird 30 Tage nach Ende deiner Miete gelöscht.",
     step5_title:'6 · Haftungsausschluss', waiver_h3:'Haftungs- und Sicherheitsvereinbarung',
     waiver_agree:'Ich habe die obige Haftungsfreistellung und Sicherheitsvereinbarung gelesen, verstanden und stimme ihr zu. Ich bestätige, dass alle angegebenen Informationen korrekt sind.',
     sig_below:'Unten unterschreiben', btn_clear:'Löschen und neu unterschreiben', sig_prefer_type:'Lieber deinen Namen eintippen? →',
@@ -1374,8 +1374,8 @@ const TRANSLATIONS = {
     label_kids:'Bambini nel tuo gruppo (12 anni o meno)', label_hear:'Come hai saputo di noi?',
     opt_select:'-- Seleziona --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amico / Passaparola', opt_walked:'Spiaggia / Di passaggio', opt_whatsapp:'WhatsApp', opt_other:'Altro',
     label_notes:'Richieste speciali / Note', ph_notes:"C'è qualcosa che dovremmo sapere? Livello di esperienza, esigenze di accessibilità, ecc.",
-    step4_title:'5 · Documento con foto (consigliato)', id_upload_h3:'Carica un documento con foto',
-    id_upload_hint:"Patente di guida, passaporto o carta d'identità. Questo ci aiuta a verificare il tuo contratto di noleggio — puoi anche mostrare il documento di persona al ritiro se preferisci saltare questo passaggio.",
+    step4_title:'5 · Documento con foto *', id_upload_h3:'Carica un documento con foto',
+    id_upload_hint:"Obbligatorio per ogni prenotazione. Patente di guida, passaporto o carta d'identità. Deve appartenere alla persona che noleggia, con viso e nome ben visibili. Solo il nostro team può vederla e viene eliminata 30 giorni dopo la fine del noleggio.",
     step5_title:'6 · Liberatoria di sicurezza', waiver_h3:'Accordo di responsabilità e sicurezza',
     waiver_agree:"Ho letto, compreso e accetto la liberatoria di responsabilità e l'accordo di sicurezza sopra riportati. Confermo che tutte le informazioni fornite sono accurate.",
     sig_below:'Firma qui sotto', btn_clear:'Cancella e firma di nuovo', sig_prefer_type:'Preferisci digitare il tuo nome? →',
@@ -1418,8 +1418,8 @@ const TRANSLATIONS = {
     label_kids:'Crianças no seu grupo (12 anos ou menos)', label_hear:'Como você soube de nós?',
     opt_select:'-- Selecionar --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Amigo / Boca a boca', opt_walked:'Praia / Passando por perto', opt_whatsapp:'WhatsApp', opt_other:'Outro',
     label_notes:'Pedidos especiais / Observações', ph_notes:'Algo que devêssemos saber? Nível de experiência, necessidades de acessibilidade, etc.',
-    step4_title:'5 · Identidade com foto (recomendado)', id_upload_h3:'Envie um documento com foto',
-    id_upload_hint:"Carteira de motorista, passaporte ou identidade nacional. Isso nos ajuda a verificar seu contrato de aluguel — você também pode mostrar o documento pessoalmente na retirada, se preferir pular esta etapa.",
+    step4_title:'5 · Identidade com foto *', id_upload_h3:'Envie um documento com foto',
+    id_upload_hint:"Obrigatório para cada reserva. Carteira de motorista, passaporte ou identidade nacional. Deve ser da pessoa que aluga, com o rosto e o nome bem visíveis. Só a nossa equipe pode ver, e ela é apagada 30 dias após o fim do aluguel.",
     step5_title:'6 · Termo de responsabilidade', waiver_h3:'Acordo de responsabilidade e segurança',
     waiver_agree:'Li, entendi e concordo com o termo de responsabilidade e o acordo de segurança acima. Confirmo que todas as informações fornecidas são precisas.',
     sig_below:'Assine abaixo', btn_clear:'Limpar e assinar de novo', sig_prefer_type:'Prefere digitar seu nome? →',
@@ -1462,8 +1462,8 @@ const TRANSLATIONS = {
     label_kids:'Kinderen in je groep (12 jaar en jonger)', label_hear:'Hoe heb je van ons gehoord?',
     opt_select:'-- Selecteer --', opt_instagram:'Instagram', opt_hotel:'Hotel / Resort', opt_friend:'Vriend / Mond-tot-mondreclame', opt_walked:'Strand / Voorbijgelopen', opt_whatsapp:'WhatsApp', opt_other:'Anders',
     label_notes:'Speciale verzoeken / Opmerkingen', ph_notes:'Iets wat we moeten weten? Ervaringsniveau, toegankelijkheidsbehoeften, enz.',
-    step4_title:'5 · Foto-ID (aanbevolen)', id_upload_h3:'Upload een foto-ID',
-    id_upload_hint:"Rijbewijs, paspoort of identiteitskaart. Dit helpt ons je huurovereenkomst te verifiëren — je kunt je ID ook persoonlijk tonen bij het ophalen als je deze stap liever overslaat.",
+    step4_title:'5 · Foto-ID *', id_upload_h3:'Upload een foto-ID',
+    id_upload_hint:"Verplicht bij elke boeking. Rijbewijs, paspoort of identiteitskaart. Het moet van de huurder zelf zijn, met gezicht en naam duidelijk zichtbaar. Alleen ons team kan die zien, en de foto wordt 30 dagen na je huur verwijderd.",
     step5_title:'6 · Vrijwaringsverklaring', waiver_h3:'Aansprakelijkheids- en veiligheidsovereenkomst',
     waiver_agree:'Ik heb de bovenstaande vrijwaringsverklaring en veiligheidsovereenkomst gelezen, begrepen en ga ermee akkoord. Ik bevestig dat alle verstrekte informatie juist is.',
     sig_below:'Onderteken hieronder', btn_clear:'Wissen en opnieuw tekenen', sig_prefer_type:'Liever je naam typen? →',
@@ -2567,7 +2567,7 @@ function updateBookBtn() {
   const phone = document.getElementById('phone').value.trim();
   const dt = document.getElementById('datetime').value;
   const beach = document.getElementById('beach').value;
-  const ok = waiver && fname && phone && dt && beach && hasWaiverSignature();
+  const ok = waiver && fname && phone && dt && beach && idPhotoData && hasWaiverSignature();
   document.getElementById('btnBook').disabled = !ok;
   // Tell the guest what is still missing instead of leaving a dead button.
   // Uses the on-page label text so it follows the chosen language.
@@ -2577,6 +2577,7 @@ function updateBookBtn() {
   if (!phone) missing.push(lbl('label[for="phone"]'));
   if (!dt) missing.push(lbl('label[for="datetime"]'));
   if (!beach) missing.push(lbl('label[for="beach"]'));
+  if (!idPhotoData) missing.push(lbl('[data-i18n="id_upload_h3"]'));
   if (!waiver) missing.push(lbl('[data-i18n="waiver_h3"]'));
   if (!hasWaiverSignature()) missing.push(lbl(sigMode === 'typed' ? '[data-i18n="sig_type_label"]' : '[data-i18n="sig_below"]'));
   const m = document.getElementById('bookMissing');
@@ -2601,6 +2602,13 @@ function setIdPhotoStatus(msg, isError) {
 }
 
 async function handleIdPhotoSelect(event) {
+  // The ID photo is required: an old photo never stays counted (or on screen)
+  // while a new one is being read, or after a cancelled or failed pick.
+  idPhotoData = null;
+  const shown = document.getElementById('idPhotoPreview');
+  if (shown) { shown.style.display = 'none'; shown.removeAttribute('src'); }
+  setIdPhotoStatus('', false);
+  updateBookBtn();
   try {
     const file = event && event.target && event.target.files && event.target.files[0];
     if (!file) { idPhotoData = null; return; }
@@ -2621,7 +2629,7 @@ async function handleIdPhotoSelect(event) {
     setIdPhotoStatus('Processing photo…', false);
     const compressed = await compressImageFile(file);
     if (!compressed) {
-      setIdPhotoStatus('Could not process that image — you can skip this and show ID in person.', true);
+      setIdPhotoStatus('We could not read that photo. Please take a new one with your camera, or message us on WhatsApp for help.', true);
       idPhotoData = null;
       return;
     }
@@ -2633,9 +2641,10 @@ async function handleIdPhotoSelect(event) {
       preview.style.display = 'block';
     }
     setIdPhotoStatus('Photo ready to submit', false);
+    updateBookBtn();
   } catch (err) {
     console.error('handleIdPhotoSelect failed:', err);
-    setIdPhotoStatus('Could not process that image — you can skip this and show ID in person.', true);
+    setIdPhotoStatus('We could not read that photo. Please take a new one with your camera, or message us on WhatsApp for help.', true);
     idPhotoData = null;
   }
 }
@@ -3171,7 +3180,7 @@ const CHAT_FAQ = [
   { id:'group', q:'Do you give group discounts?', keys:/\b(group|groups|discount|deal|deals|party|wedding|team|crew)\b/i,
     a:() => 'Yes, we offer group discounts. Tell us how many people, what gear and which day, and we will send you a price.' },
   { id:'waiver', q:'Do I need to sign anything?', keys:/\b(waiver|sign|signature|id|passport|license|licence|document|documents)\b/i,
-    a:() => 'You sign our rental agreement on your phone while booking, so there is no paperwork at the beach. Adding an ID photo is optional.',
+    a:() => 'You sign our rental agreement on your phone while booking, so there is no paperwork at the beach. You also add a photo of your ID, which only our team can see.',
     action:{ label:'Read the rules', fn:"window.open('rules.html','_blank')" } },
   { id:'damage', q:'What if something breaks?', keys:/\b(damage|damaged|broke|broken|break|lost|lose|puncture|leak)\b/i,
     a:() => 'Tell our staff straight away and do not try to repair it yourself. Renters are responsible for loss or damage beyond normal wear and tear.' },

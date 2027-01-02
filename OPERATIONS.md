@@ -147,7 +147,7 @@ The business runs on a self-built Progressive Web App (PWA), not a third-party b
 
 ### How a booking flows
 
-1. Guest fills out the form in `index.html` (name, contact, dates, gear, group size, optional ID photo for verification).
+1. Guest fills out the form in `index.html` (name, contact, dates, gear, group size, required ID photo).
 2. Submission goes to the Apps Script backend, which validates every field, saves it as a new row in the **BOOKINGS** sheet, uploads the ID photo (if provided) to a private Google Drive folder, and emails a notification to `aquaticparadiserentals@gmail.com`.
 3. Staff open `admin.html` (PIN-protected) or delivery staff open `dispatch.html` (separate PIN, weaker scoped token), see the new booking, and progress its status: pending → confirmed → delivering → done.
 4. Tapping **🚚 Start Delivery** (sets status to `delivering`) starts a 60-second auto-GPS ping loop for as long as the tab stays open and foregrounded (added 2026-07-15); the older one-tap **Share Location** button still works as a manual fallback at any time. Either way, admin/dispatch see a "view on map" link to the most recent position.

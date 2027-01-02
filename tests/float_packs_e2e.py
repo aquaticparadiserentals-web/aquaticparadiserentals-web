@@ -35,10 +35,20 @@ def main():
             pg.select_option('#beach', 'Port Elizabeth Harbour (pick up)'); pg.click('#btnNext'); pg.wait_for_timeout(600)
             pg.fill('#fname', 'Test'); pg.fill('#lname', 'Yacht'); pg.fill('#phone', '+17845550000'); pg.check('#waiverAccepted')
             pg.evaluate("toggleSignatureMode({preventDefault(){}})"); pg.fill('#waiverSignature', 'Test Yacht')
+            ok(pg.is_disabled('#btnBook') and 'Photo ID' in pg.inner_text('#bookMissing'), 'no ID photo: cannot book, and the page says why')
+            pg.set_input_files('#idPhotoInput', {'name': 'bad.jpg', 'mimeType': 'image/jpeg', 'buffer': b'not a photo'}); pg.wait_for_timeout(700)
+            ok(pg.is_disabled('#btnBook') and 'could not read' in pg.inner_text('#idPhotoStatus'), 'a broken photo does not count')
+            pic = os.path.join(os.path.dirname(__file__), '..', 'hero.jpg')
+            pg.set_input_files('#idPhotoInput', pic); pg.wait_for_timeout(1500)
+            ok(pg.is_enabled('#btnBook'), 'with an ID photo the guest can book')
+            pg.locator('.id-upload-box').screenshot(path='/tmp/id.png')
+            pg.set_input_files('#idPhotoInput', []); pg.wait_for_timeout(500)
+            ok(pg.is_disabled('#btnBook') and not pg.is_visible('#idPhotoPreview'), 'taking the photo away locks the button again')
+            pg.set_input_files('#idPhotoInput', pic); pg.wait_for_timeout(1500)
             pg.click('#btnBook'); pg.wait_for_timeout(3500)
-            sent = [b for b in net.bodies if 'data=' in b and 'Yacht' in b][-1]
-            import urllib.parse as U
-            d = json.loads(U.parse_qs(U.urlparse(sent).query)['data'][0])
+            sent = [b for b in net.bodies if 'idPhotoBase64' in b and 'Yacht' in b][-1]
+            d = json.loads(sent)
+            ok(len(d['idPhotoBase64']) > 1000, 'the ID photo goes in with the booking')
             ok(d['total'] == 540 and d['duration'] == 'Week (7 days)' and 'Harbour (pick up)' in d['notes'], 'the booking goes in at XCD 540, 7 days, harbour pick-up')
             ok(pg.locator('text=' + d['ref']).count() > 0, 'guest sees the booking reference')
             pg.goto(base + '/index.html?pack=snorkel'); pg.wait_for_timeout(1500)
