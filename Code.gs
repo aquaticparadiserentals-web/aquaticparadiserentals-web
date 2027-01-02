@@ -2034,8 +2034,10 @@ function savePartnerList(p) {
       var name = String(x.name).trim().slice(0, 60), at = -1;
       for (var i = 1; i < rows.length; i++) if (_plainCell(rows[i][0]).toLowerCase() === name.toLowerCase()) at = i;
       var old = at === -1 ? ['', 'sent', '', '', ''] : rows[at];
-      var row = [at === -1 ? _safe(name, '') : old[0], x.status === undefined ? old[1] : x.status,
-        x.contact === undefined ? old[2] : _safe(String(x.contact).trim().slice(0, 120), ''), x.next === undefined ? old[3] : _safe(String(x.next).trim().slice(0, 160), ''), now];
+      // Sheets drops the leading ' when a cell is read, so kept cells go through _safe again
+      // (or "+1 784…" would be written back as a formula).
+      var row = [_safe(at === -1 ? name : old[0], ''), x.status === undefined ? old[1] : x.status,
+        _safe(x.contact === undefined ? old[2] : String(x.contact).trim().slice(0, 120), ''), _safe(x.next === undefined ? old[3] : String(x.next).trim().slice(0, 160), ''), now];
       if (at === -1) { sh.appendRow(row); rows.push(row); }
       else { sh.getRange(at + 1, 1, 1, 5).setValues([row]); rows[at] = row; }
     });

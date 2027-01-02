@@ -37,6 +37,10 @@ ok(post({ action: 'savePartnerList', token: A, items: [{ name: 'Villa A', status
 ok(post({ action: 'savePartnerList', token: A, items: [{ name: 'villa a', status: 'no' }] }).ok, 'update by name');
 const l = all().list;
 ok(l.length === 2 && l[0].status === 'no' && l[0].contact === '+1 784 000' && l[1].status === 'sent', 'other fields kept, no duplicate');
+// Real Sheets hides the leading ' when a cell is read back, so a status change must put it back.
+const people = sheets.PARTNER_LIST.rows;
+people[1] = people[1].map(v => String(v).replace(/^'/, ''));
+ok(post({ action: 'savePartnerList', token: A, items: [{ name: 'Villa A', status: 'yes' }] }).ok && people[1][2] === "'+1 784 000", 'phone number stays protected after a status change');
 ok(!post({ action: 'savePartnerList', token: A, items: [{ name: 'X', status: 'bad' }] }).ok, 'bad status refused');
 ok(!sheets.BOOKINGS || sheets.BOOKINGS.rows.length <= 1, 'nothing fell through to bookings');
 console.log('partner tracker: ' + n + ' checks passed');
